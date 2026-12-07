@@ -3,6 +3,7 @@ import type { BoxRenderable, MouseEvent, RGBA } from "@opentui/core"
 import { jsx, jsxs } from "@opentui/solid/jsx-runtime"
 import { sidebarTasks } from "./tui-tasks"
 import { childHistory } from "./tui-history"
+import { presetPicker } from "./tui-presets"
 
 type Color = RGBA | string
 const agentColumnWidth = "35%"
@@ -10,10 +11,11 @@ const cell = (value: string, fg: Color, width?: number | `${number}%`) =>
   jsx("text", { fg, width, flexShrink: width ? 0 : 1, flexGrow: width ? 0 : 1, truncate: true, wrapMode: "none", children: value })
 
 export async function registerTui(ctx: Plugin.Context): Promise<() => void> {
-  if (ctx.options.sidebar === false) return () => {}
+  if (ctx.options.sidebar === false) return presetPicker(ctx).dispose
   const agents = ctx.data.location.agent
   await agents.sync(ctx.location)
   const tasks = sidebarTasks(ctx)
+  const presets = presetPicker(ctx)
   const [disclosure, setDisclosure] = ctx.storage.memory<{ parent: string; overrides: Record<string, boolean> }>(
     "sidebar-disclosure-v2", { initial: { parent: "", overrides: {} } },
   )
@@ -47,6 +49,7 @@ export async function registerTui(ctx: Plugin.Context): Promise<() => void> {
     render: input => jsxs("box", {
       flexDirection: "column",
       get children() {
+        presets.select(input.sessionID)
         const rows = tasks.list(input.sessionID)
         const active = rows.filter(t => t.status === "running")
         const session = ctx.data.session.get(input.sessionID)
@@ -74,6 +77,11 @@ export async function registerTui(ctx: Plugin.Context): Promise<() => void> {
             children: [cell(status, statusColor[status], 10), cell(title, text.base)],
           })),
           ...(rows.length > 5 ? [cell(`+${rows.length - 5} more`, text.muted)] : []),
+          jsxs("box", {
+            flexDirection: "row", marginTop: 1,
+            ...interactive(() => { void presets.open(input.sessionID) }, ctx.theme.background.base),
+            children: [cell("Preset", text.muted, 8), cell(presets.state.busy ? "Selecting…" : presets.state.error ? "Unavailable — retry" : presets.state.value ? presets.state.value.selected ?? "Session defaults" : "Loading…", text.feedback.info.base)],
+          }),
           jsx("text", { marginTop: 1, fg: text.feedback.info.base, children: "Models" }),
           jsxs("box", { flexDirection: "row", columnGap: 1, children: [cell("", text.muted, 1), cell("Agent", text.muted, agentColumnWidth), cell("Model", text.muted)] }),
           ...roster.flatMap(({ agent, targets, running, model }) => {
@@ -111,5 +119,5 @@ export async function registerTui(ctx: Plugin.Context): Promise<() => void> {
       },
     }),
   })
-  return () => { tasks.dispose(); unregister() }
+  return () => { presets.dispose(); tasks.dispose(); unregister() }
 }
