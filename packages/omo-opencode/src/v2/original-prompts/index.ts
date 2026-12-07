@@ -1,0 +1,48 @@
+import { buildNativeAgentPrompt, withRefusalRule, isHephaestusSupportedModel } from "./native.generated.js"
+import {
+  buildDefaultSisyphusPrompt, buildDynamicOrchestratorPrompt, buildHephaestusPrompt,
+  categorizeTools2, data, isGptModel, isGpt5_5Model, isGpt5_6Model, isGpt6Model,
+  isKimiK2CodeModel, librarianPrompt,
+} from "./roles.generated.js"
+
+export interface OriginalPromptContext {
+  tools: readonly string[]
+  agents?: readonly string[]
+  skills?: readonly string[]
+  categories?: readonly string[]
+}
+
+export function renderOriginalPrompt(role: string, model: string, context: OriginalPromptContext): string | undefined {
+  const core = (body: string, restriction?: "hephaestus") => buildNativeAgentPrompt(model, body, context.tools, restriction)
+  switch (role) {
+    case "explore": return data.explore
+    case "librarian": return librarianPrompt()
+    case "multimodal-looker": return data.looker
+    case "sisyphus-junior": return core(withRefusalRule(data.junior))
+    case "prometheus": return core(data.prometheus)
+    case "metis": return core(data.metis[isKimiK2CodeModel(model) ? 1 : 0])
+    case "momus": return core(data.momus[isGpt5_6Model(model) || isGpt6Model(model) ? 2 : isGptModel(model) ? 1 : 0])
+    case "oracle": return core(data.oracle[isGpt5_5Model(model) || isGpt5_6Model(model) || isGpt6Model(model) ? 2 : isGptModel(model) ? 1 : 0])
+    case "sisyphus":
+    case "atlas":
+    case "hephaestus": {
+      if (role === "hephaestus" && !isHephaestusSupportedModel(model)) return undefined
+      const agents = (context.agents ?? []).flatMap(name =>
+        Object.hasOwn(data.agents, name) ? data.agents[name] ?? [] : [])
+      const skills = (context.skills ?? []).map(name => ({ name, location: "user" }))
+      const categories = (context.categories ?? Object.keys(data.categories)).map(name => {
+        const category = Object.hasOwn(data.categories, name) ? data.categories[name] : undefined
+        return { name, description: category?.description ?? name, temperature: category?.temperature }
+      })
+      if (role === "atlas") return core(buildDynamicOrchestratorPrompt({
+        model, availableAgents: agents, availableSkills: skills,
+        userCategories: Object.fromEntries(categories.map(category => [category.name, category])),
+      }))
+      const tools = categorizeTools2(context.tools)
+      if (role === "sisyphus") return core(withRefusalRule(buildDefaultSisyphusPrompt(model, agents, tools, skills, categories)))
+      const specialists = agents.filter(agent => ["explore", "librarian", "oracle"].includes(agent.name))
+      return core(withRefusalRule(buildHephaestusPrompt(specialists, tools, skills, categories)), "hephaestus")
+    }
+    default: return undefined
+  }
+}

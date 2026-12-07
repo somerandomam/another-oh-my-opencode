@@ -1,5 +1,6 @@
 import { Plugin } from "@opencode/plugin"
 import { z } from "zod"
+import { registerPlanWriter } from "./host-prompt-plan-write"
 import { registerAgents } from "./agents"
 import { registerMcp } from "./mcp"
 import { registerSkills } from "./skills"
@@ -44,7 +45,7 @@ export const omoV2Plugin = Plugin.define({
       }
     }
     try {
-      for (const register of [registerToolsAndHooks, registerAgents, registerMcp, registerSkills, registerPresets]) {
+      for (const register of [registerToolsAndHooks, registerPlanWriter, registerAgents, registerMcp, registerSkills, registerPresets]) {
         cleanups.push(await register(ctx))
       }
       const status = await ctx.rpc.register(bootstrapRpc, {

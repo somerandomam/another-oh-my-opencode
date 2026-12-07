@@ -1,9 +1,17 @@
 import type { Plugin } from "@opencode/plugin"
 import { z } from "zod"
+import { planningSkill } from "./planning-skill"
 
-/** 2.4.4 discovers skill/ and skills/ in each config root and handles reload itself. */
+type SkillEditor = Parameters<Parameters<Plugin.Context["skill"]["transform"]>[0]>[0]
+
+export function addPlanningSkill(editor: Pick<SkillEditor, "list" | "add">): void {
+  if (!editor.list().some(skill => skill.id === planningSkill.id || skill.name === planningSkill.name)) {
+    editor.add(planningSkill)
+  }
+}
+
 export async function registerSkills(ctx: Plugin.Context): Promise<() => Promise<void>> {
-  const registration = await ctx.rpc.register({
+  const rpc = await ctx.rpc.register({
     id: "omo.skill",
     methods: { list: {
       input: z.object({}),
@@ -17,5 +25,13 @@ export async function registerSkills(ctx: Plugin.Context): Promise<() => Promise
       skills: (await ctx.skill.list()).data.map(({id, name, description, path}) => ({id, name, description, path})),
     }),
   })
-  return () => registration.dispose()
+  try {
+    const transform = await ctx.skill.transform(addPlanningSkill)
+    return async () => {
+      try { await transform.dispose() } finally { await rpc.dispose() }
+    }
+  } catch (error) {
+    await rpc.dispose()
+    throw error
+  }
 }
