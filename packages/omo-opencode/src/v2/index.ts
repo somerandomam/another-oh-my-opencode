@@ -2,7 +2,6 @@ import { Plugin } from "@opencode/plugin"
 import { z } from "zod"
 import { registerAgents } from "./agents"
 import { registerMcp } from "./mcp"
-import { registerOrchestration } from "./orchestration"
 import { registerSkills } from "./skills"
 import { registerToolsAndHooks } from "./tools"
 
@@ -16,9 +15,8 @@ import { registerToolsAndHooks } from "./tools"
  * `PluginModule { server, tui }` shape via `Host.resolve`
  * `Entrypoints{server, tui, rpc}`.
  *
- * Every feature register is isolated: one feature failing to register must
- * not take down the rest of the plugin. Cleanup functions are composed and
- * invoked in reverse registration order.
+ * Publish status only after all features have registered. A missing agent
+ * catalog must be visible as a failed load, not as a healthy plugin.
  */
 const bootstrapRpc = {
   id: "omo",
@@ -34,47 +32,28 @@ const bootstrapRpc = {
 export const omoV2Plugin = Plugin.define({
   id: "oh-my-openagent",
   async setup(ctx) {
-    await ctx.rpc.register(bootstrapRpc, {
-      status: async () => ({ ok: true, stage: "bootstrap" }),
-    })
-
     const cleanups: Array<() => Promise<void>> = []
-
-    const disposeTools = await registerToolsAndHooks(ctx)
-    cleanups.push(disposeTools)
-
-    try {
-      cleanups.push(await registerAgents(ctx))
-    } catch (error) {
-      console.error("[OMC] v2 registerAgents failed:", error)
-    }
-
-    try {
-      cleanups.push(await registerOrchestration(ctx))
-    } catch (error) {
-      console.error("[OMC] v2 registerOrchestration failed:", error)
-    }
-
-    try {
-      cleanups.push(await registerMcp(ctx))
-    } catch (error) {
-      console.error("[OMC] v2 registerMcp failed:", error)
-    }
-
-    try {
-      cleanups.push(await registerSkills(ctx))
-    } catch (error) {
-      console.error("[OMC] v2 registerSkills failed:", error)
-    }
-
-    return async () => {
-      for (const dispose of cleanups.reverse()) {
+    const cleanup = async () => {
+      for (const dispose of cleanups.splice(0).reverse()) {
         try {
           await dispose()
         } catch (error) {
           console.error("[OMC] v2 dispose step failed:", error)
         }
       }
+    }
+    try {
+      for (const register of [registerToolsAndHooks, registerAgents, registerMcp, registerSkills]) {
+        cleanups.push(await register(ctx))
+      }
+      const status = await ctx.rpc.register(bootstrapRpc, {
+        status: async () => ({ ok: true, stage: "ready" }),
+      })
+      cleanups.push(() => status.dispose())
+      return cleanup
+    } catch (error) {
+      await cleanup()
+      throw error
     }
   },
 })

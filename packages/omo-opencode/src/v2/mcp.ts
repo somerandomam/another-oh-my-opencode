@@ -231,12 +231,15 @@ export async function registerMcp(
   ctx: PluginContext,
   options: RegisterMcpOptions = {},
 ): Promise<() => Promise<void>> {
-  const builtins = createBuiltinMcps(options)
+  // Existing host configuration is authoritative, including intentionally disabled servers.
+  const builtins = ctx.options.builtinMcps === true ? createBuiltinMcps(options) : {}
   const servers: Record<string, V1McpConfig> = { ...builtins, ...(options.extraServers ?? {}) }
 
   for (const [name, v1] of Object.entries(servers)) {
     const v2 = toV2ServerConfig(v1)
-    await ctx.mcp.transform((editor) => editor.set(name, v2))
+    await ctx.mcp.transform((editor) => {
+      if (editor.get(name) === undefined) editor.set(name, v2)
+    })
   }
 
   // Diagnostic RPC (id "omo.mcp") — exposes the live `ctx.mcp.list()` so the

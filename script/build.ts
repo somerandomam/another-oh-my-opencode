@@ -43,7 +43,7 @@ const nodes: BuildNode[] = selectBuildNodes(BUILD_NODES, process.env.OMO_BUILD_P
 async function run() {
 	const profile = process.env.OMO_BUILD_PROFILE;
 	if (profile) process.stdout.write(`build: profile ${profile} selected ${nodes.length} of ${BUILD_NODES.length} nodes\n`);
-	await materializeOnce();
+	if (profile !== "opencode-v2") await materializeOnce();
 	const childEnv = { ...process.env, OMO_SKIP_MATERIALIZE: "1" };
 	await runGraph(nodes, childEnv);
 	process.stdout.write("build: all steps completed\n");

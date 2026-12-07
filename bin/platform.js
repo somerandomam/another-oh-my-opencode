@@ -2,6 +2,7 @@
 // Shared platform detection module - used by wrapper and postinstall
 
 const PLATFORM_PACKAGE_BASE_BY_WRAPPER_NAME = {
+  "another-oh-my-opencode": "oh-my-opencode",
   lazycodex: "oh-my-openagent",
   "lazycodex-ai": "oh-my-openagent",
 };

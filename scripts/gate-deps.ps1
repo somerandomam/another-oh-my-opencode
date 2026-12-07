@@ -1,5 +1,5 @@
 # Gate: deps must not use @opencode-ai/* (V1 line); every @opencode/* dep
-# must be pinned EXACTLY to 2.0.20.
+# must be pinned EXACTLY to 2.4.4.
 # Usage: pwsh scripts/gate-deps.ps1 [-Target packages/]
 param([string]$Target = "packages/")
 $root = Split-Path -Parent $PSScriptRoot
@@ -8,6 +8,7 @@ $exclude = 'node_modules|dist|\.git'
 $fail = $false
 $pkgFiles = Get-ChildItem -Path $Target -Recurse -File -Filter package.json |
   Where-Object { $_.FullName -notmatch $exclude }
+if (-not $PSBoundParameters.ContainsKey("Target")) { $pkgFiles = @((Get-Item package.json)) + @($pkgFiles) }
 foreach ($pj in $pkgFiles) {
   $p = Get-Content $pj.FullName -Raw | ConvertFrom-Json
   foreach ($sec in @("dependencies", "devDependencies", "peerDependencies", "optionalDependencies")) {
@@ -19,8 +20,8 @@ foreach ($pj in $pkgFiles) {
         Write-Error "$($pj.FullName): forbidden V1 dep $k@$v"
         $fail = $true
       }
-      if ($k -like "@opencode/*" -and $v -ne "2.0.20") {
-        Write-Error "$($pj.FullName): $k must be exact 2.0.20, found $v"
+      if ($k -like "@opencode/*" -and $v -ne "2.4.4") {
+        Write-Error "$($pj.FullName): $k must be exact 2.4.4, found $v"
         $fail = $true
       }
     }
