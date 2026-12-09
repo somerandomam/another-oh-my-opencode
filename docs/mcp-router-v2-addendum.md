@@ -1,5 +1,7 @@
 # MCP-router V2 Addendum — Config As-Is Under V2 (Task 17)
 
+> **Historical (fazulfi/omo-v2, OpenCode 2.0.20).** This document records the original port and its rehearsals, not the current 2.4.x code. Modules it names, such as `orchestration.ts`, `client.ts` and `config-migration.ts`, no longer exist. For current behavior read the [README](../README.md).
+
 > Verifikasi akhir kondisional config owner (as-is saat task ini jalan) terhadap
 > baseline dry-run task 3 (`docs/v2-config-normalization.md`).
 > **ADDENDUM SAJA** — plan `mcp-router-v5` TIDAK dieksekusi di sini.

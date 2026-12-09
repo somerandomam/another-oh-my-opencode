@@ -1,5 +1,7 @@
 # V2 Config Normalization — Dry-Run Verifikasi
 
+> **Historical (fazulfi/omo-v2, OpenCode 2.0.20).** This document records the original port and its rehearsals, not the current 2.4.x code. Modules it names, such as `orchestration.ts`, `client.ts` and `config-migration.ts`, no longer exist. For current behavior read the [README](../README.md).
+
 > Task 3 (Wave 0) — opencode-v2-migration. Bukti runtime: normalisasi config V1→V2
 > terjadi **in-memory**, TANPA rewrite file config.
 

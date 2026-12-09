@@ -10,6 +10,8 @@ interface Role {
   color?: string
   /** A closed tool allowlist. Absent for general-purpose execution roles. */
   allowOnly?: readonly string[]
+  /** The allowlist also takes the read-only tools the user names in the plugin options. */
+  extensible?: boolean
 }
 
 const graph = ["explore", "node", "search", "callers", "callees", "impact", "files", "status"].map(name => "codegraph_codegraph_" + name)
@@ -38,15 +40,15 @@ const roles: readonly Role[] = [
     description: "Coordinates an existing work plan through verified completion.",
   },
   {
-    id: "oracle", name: "Oracle", mode: "subagent", allowOnly: inspect,
+    id: "oracle", name: "Oracle", mode: "subagent", allowOnly: inspect, extensible: true,
     description: "Read-only advisor for hard debugging and architecture decisions.",
   },
   {
-    id: "librarian", name: "Librarian", mode: "subagent", allowOnly: research,
+    id: "librarian", name: "Librarian", mode: "subagent", allowOnly: research, extensible: true,
     description: "Researches upstream code, versioned documentation and implementation examples.",
   },
   {
-    id: "explore", name: "Explore", mode: "subagent", allowOnly: inspect,
+    id: "explore", name: "Explore", mode: "subagent", allowOnly: inspect, extensible: true,
     description: "Finds concrete files, symbols and relationships in the current project.",
   },
   {
@@ -54,11 +56,11 @@ const roles: readonly Role[] = [
     description: "Interprets supplied images and documents without modifying them.",
   },
   {
-    id: "metis", name: "Metis", mode: "subagent", allowOnly: inspect,
+    id: "metis", name: "Metis", mode: "subagent", allowOnly: inspect, extensible: true,
     description: "Identifies hidden requirements, ambiguities and risks before planning.",
   },
   {
-    id: "momus", name: "Momus", mode: "subagent", allowOnly: inspect,
+    id: "momus", name: "Momus", mode: "subagent", allowOnly: inspect, extensible: true,
     description: "Reviews work plans for blocking dependencies, missing references and unverifiable steps.",
   },
   {
@@ -68,35 +70,55 @@ const roles: readonly Role[] = [
 ]
 
 /**
+ * Read-only tools (for example the tools of an MCP server) the user allows for the closed
+ * research roles, from the plugin option `readOnlyTools`. A bare "*" would reopen the
+ * allowlist and is ignored.
+ */
+export function readOnlyExtras(options: Readonly<Record<string, unknown>>): string[] {
+  const value = options.readOnlyTools
+  if (!Array.isArray(value)) return []
+  return [...new Set(value.filter((item): item is string => typeof item === "string" && item.trim() !== "" && item.trim() !== "*").map(item => item.trim()))]
+}
+
+/**
  * The native config-agent transform runs after installed plugins, so user overrides
- * (including disabled roles, model, variant, request and permissions) win.
- * For native explore replace only its system; leave native configuration intact.
+ * (including disabled roles, model, variant, request, permissions and `default_agent`) win.
+ * For native explore replace only its system and allow the read-only tools the user names;
+ * the rest of its native configuration stays intact.
  */
 export async function registerAgents(ctx: Plugin.Context): Promise<() => Promise<void>> {
+  const extras = readOnlyExtras(ctx.options)
   const registration = await ctx.agent.transform(editor => {
     for (const role of roles) {
       if (editor.get(role.id) !== undefined) {
-        if (role.id === "explore") editor.update(role.id, agent => { agent.system = marker(role.id) })
+        if (role.id === "explore") editor.update(role.id, agent => {
+          agent.system = marker(role.id)
+          agent.permissions.push(...extras.map(action => ({ action, resource: "*", effect: "allow" as const })))
+        })
         continue
       }
+      const allowOnly = role.allowOnly && role.extensible ? [...role.allowOnly, ...extras] : role.allowOnly
       editor.update(role.id, agent => {
         agent.name = Agent.Name.make(role.name)
         agent.description = role.description
         agent.mode = role.mode
         agent.system = marker(role.id)
         if (role.color !== undefined) agent.color = role.color
-        if (role.allowOnly !== undefined) {
+        if (allowOnly !== undefined) {
           // Retain the SDK's path-specific read protections after the general allow.
           const guardedReads = agent.permissions.filter(r => r.action === "read" && r.resource !== "*")
           agent.permissions.push(
             { action: "*", resource: "*", effect: "deny" },
-            ...role.allowOnly.map(action => ({ action, resource: "*", effect: "allow" as const })),
+            ...allowOnly.map(action => ({ action, resource: "*", effect: "allow" as const })),
             ...guardedReads,
           )
         } else if (role.id === "sisyphus-junior") {
           agent.permissions.push({ action: "subagent", resource: "*", effect: "deny" })
         }
       })
+      // Sisyphus is the OmO entry point. Without this a fresh install answers as the native
+      // build agent; `default_agent` in the host config is applied later and still wins.
+      if (role.id === "sisyphus") editor.default(role.id)
     }
   })
   try {

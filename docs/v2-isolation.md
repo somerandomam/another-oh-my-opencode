@@ -1,5 +1,7 @@
 # V2 Isolation Harness — proof & operating manual
 
+> **Historical (fazulfi/omo-v2, OpenCode 2.0.20).** This document records the original port and its rehearsals, not the current 2.4.x code. Modules it names, such as `orchestration.ts`, `client.ts` and `config-migration.ts`, no longer exist. For current behavior read the [README](../README.md).
+
 > Interim doc (Wave 0, task 3). Will be moved into the private fork `fazulfi/omo-v2` docs at task 4/22.
 > Evidence dir: `C:\Users\faizz\new-saas\.omo\evidence\opencode-v2-migration\task-3\`
 

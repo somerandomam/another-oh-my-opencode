@@ -1,6 +1,15 @@
 import { adaptMedia, adaptReadOnlyResearch } from "./host-prompt-research"
+import { adaptModelFrame, adaptNoChildPrimaryWorkflow, adaptOrchestrationSections, adaptStructuralSearch, implementers } from "./host-prompt-sections"
 
-interface Inventory { tools: readonly string[]; agents: readonly string[]; skills: readonly string[] }
+interface Inventory { tools: readonly string[]; agents: readonly string[]; skills: readonly string[]; executors?: readonly string[] }
+
+// The pinned Atlas workflow registers two milestones. OpenCode replaces the session
+// list on each write; items have content and status, not V1 IDs or priorities.
+const finalWave = "Pass Final Verification Wave - ALL reviewers APPROVE"
+const atlasTracking = "todowrite(" + JSON.stringify({ todos: [
+  { content: "Complete ALL implementation tasks", status: "in_progress" },
+  { content: finalWave, status: "pending" },
+] }) + ")"
 
 const callStart = /\b(task|call_omo_agent|delegate_task|background_output|background_cancel|TodoWrite|TodoRead)\(/gi
 
@@ -28,17 +37,23 @@ function translateCalls(source: string, inventory: Inventory): string {
     const id = match[1].toLowerCase()
     const literal = (key: string) => new RegExp("\\b" + key + "\\s*[:=]\\s*([\"'`])((?:\\\\.|(?!\\1)[\\s\\S])*?)\\1").exec(args)?.[2]
     if (id.startsWith("background_")) out += "the host-delivered child result (do not poll or cancel)"
-    else if (id === "todowrite" || id === "todoread") out += inventory.tools.includes(id) ? match[0] + args + ")" : "maintain a checklist in the response"
+    else if (id === "todowrite" && inventory.tools.includes(id)) {
+      out += literal("id") === "orchestrate-plan" ? atlasTracking : "use todowrite with the full session checklist"
+    } else if (id === "todowrite") out += "maintain a checklist in the response"
+    else if (id === "todoread") out += "review the checklist already in this conversation"
     else if (!inventory.tools.includes("subagent")) out += "local inspection with available tools (no child dispatch)" + (literal("prompt") ? ": " + literal("prompt") : "")
     else if (!args.trim()) out += "the native subagent tool"
     else {
       const requested = literal("subagent_type") ?? literal("agent")
+      // An upstream call keyed by category is implementation work: it goes to the child the
+      // delegation section names for it, which is Sisyphus-Junior only when Junior can change files.
       const target = requested && inventory.agents.includes(requested) ? requested :
-        !requested && /\bcategory\s*[:=]/.test(args) && inventory.agents.includes("sisyphus-junior") ? "sisyphus-junior" : "<registered child>"
+        !requested && /\bcategory\s*[:=]/.test(args) ? implementers(inventory).at(0) ?? "<registered child>" : "<registered child>"
       const expertise = literal("category")
       const skills = Array.from((/\bload_skills\s*[:=]\s*\[([^\]]*)\]/.exec(args)?.[1] ?? "").matchAll(/["'`]([^"'`]+)["'`]/g), m => m[1])
       const prompt = [literal("prompt") ?? "<specific task with six sections>",
-        expertise && "Expertise requested: " + expertise,
+        // An upstream placeholder such as [category-name] names a dispatch key this host lacks.
+        expertise && "Expertise requested: " + expertise.replace(/^\[[^\]]*cat(?:egory)?[^\]]*\]$/i, "[the expertise this task needs]"),
         ...skills.map(skill => inventory.skills.includes(skill) ? "Load registered skill: " + skill : "Describe the desired expertise (" + skill + "); do not assume an unregistered skill is installed."),
       ].filter(Boolean).join("\n")
       const continuation = /\b(?:session_id|task_id|sessionID)\s*[:=]/.test(args)
@@ -58,8 +73,13 @@ export function adaptHostPrompt(source: string, inventory: Inventory, role?: str
   // Translate command examples as a unit. A shell recipe is not an actionable
   // alternative for a read-only researcher; retain its evidence requirement.
   const shell = has("bash") || has("shell")
-  const roleSource = role === "multimodal-looker" ? adaptMedia(source, has("read")) :
-    role === "librarian" && !shell ? adaptReadOnlyResearch(source) : source
+  const todo = has("todowrite")
+  const tracksWork = role === "atlas" || role === "sisyphus" || role === "hephaestus" || role === "sisyphus-junior"
+  const preCleaned = !child && role === "metis"
+    ? source.replace(/<Anti_Duplication>[\s\S]*?<\/Anti_Duplication>\s*(?:---\s*)?/, "")
+    : source
+  const roleSource = adaptOrchestrationSections(role === "multimodal-looker" ? adaptMedia(preCleaned, has("read")) :
+    role === "librarian" && !shell ? adaptReadOnlyResearch(preCleaned) : preCleaned, inventory, role)
   const planning = inventory.agents.includes("plan") && child ? roleSource : roleSource.replace(
     /^### Plan Agent Dependency[^\n]*\n[\s\S]*?(?=^### |(?![\s\S]))/m,
     "### Multi-step planning prerequisite\n\nFor a trivial single-file change proceed directly. For anything else, prepare a structured local plan BEFORE implementation, including dependencies and opportunities for parallel work. Resolve ambiguity with the user rather than guessing. No planning agent is eligible for child dispatch here. For a dedicated planning-only workflow, the user can select the Prometheus primary agent if registered. Do not invent an independent review.\n\n",
@@ -76,7 +96,7 @@ export function adaptHostPrompt(source: string, inventory: Inventory, role?: str
     }
     return line
   }).join("\n")
-  const text = translateCalls(compatible, inventory)
+  const adapted = translateCalls(compatible, inventory)
     .replace(/each category runs on a model optimized for that specific domain/g, "assignments need the right expertise (OpenCode keeps the child’s configured model)")
     .replace(/MUST go to `visual-engineering`/g, "MUST describe visual-engineering requirements in the child prompt")
     .replace(/Never delegate it to `quick`, `unspecified-\*`, or any other category/g, "Do not omit the visual expertise from the assignment")
@@ -96,17 +116,51 @@ export function adaptHostPrompt(source: string, inventory: Inventory, role?: str
     .replace(/\brun_in_background\b/g, "native asynchronous delivery")
     .replace(/\blsp_(diagnostics|goto_definition|find_references|prepare_rename|symbols|rename)\b/g, (id, op: string) =>
       capability(id, has("lsp") && !/rename|diagnostics/.test(op) ? "native lsp navigation" : "available project checks"))
+    .replace(/`pass-final-wave`/g, '"' + finalWave + '"')
+    .replace(/A one-step ask or a question gets no list\./g, "Skip the list for a simple question unless the user asks for one.")
+    .replace(/ONLY ADD TODOS TO IMPLEMENT SOMETHING, ONLY WHEN USER WANTS YOU TO IMPLEMENT SOMETHING\./g,
+      "Creating a requested checklist is not permission to implement its items.")
+    // Without a todo tool a quoted tool name reads as something to call; say what to do instead.
+    .replace(/\bcall `(?:TodoWrite|todowrite|todo_write)`/gi, match => todo ? match : "write a task checklist in your response")
+    .replace(/`(?:TodoWrite|todowrite|todo_write)`/gi, match => todo ? match : "a task checklist in your response")
     .replace(/\b(?:TodoWrite|todowrite|todo_write|TodoRead|todoread)\b/gi, id => capability(id.toLowerCase(), "the task checklist in your response"))
     .replace(/\b(?:interactive_bash|look_at|webfetch|websearch_web_search_exa|gh_grep_searchGitHub|grep_app_searchGitHub|context7_resolve-library-id|context7_query-docs)\b/g,
       id => capability(id, "an available equivalent (otherwise report the limitation)"))
+    .replace(/\bapply_patch\b/g, id => capability(id, has("patch") ? "patch" : has("edit") ? "edit" : "an available file edit tool"))
+  let text = adaptStructuralSearch(adaptModelFrame(adapted, inventory), inventory)
+  if (has("shell") && !has("bash")) {
+    text = text
+      .replace(/`bash`/g, "`shell`")
+      .replace(/\b(via|through) bash\b/g, "$1 shell")
+  }
+  if (has("execute") && !has("eval")) {
+    text = text.replace(/`eval`/g, "`execute`")
+  }
+  // Apply the stranded-primary pass once, after all contextual section and call adaptations.
+  if (!child && (role === "sisyphus" || role === "hephaestus")) text = adaptNoChildPrimaryWorkflow(text)
+  const canEditCode = has("patch") || has("apply_patch") || has("edit") || has("write")
+  const delegatedExecutors = !canEditCode && !has("omo_plan_write") && child ? implementers(inventory) : []
   const contract = [
     "OpenCode 2 request contract (applies to the workflow above):",
     "Use only the tools in this request. Tool schemas and permission decisions are authoritative. An unavailable check is a reported gap, not a successful check.",
     "Available tools: " + (inventory.tools.join(", ") || "none") + ".",
+    ...(!canEditCode ? [
+      has("omo_plan_write")
+        ? "Role scope: planning only. Save plans or drafts exclusively via omo_plan_write; never modify source or config files."
+        : delegatedExecutors.length > 0
+        ? "Role scope: coordinator without direct file-edit tools. Carry out implementation by delegating file changes to " + delegatedExecutors.join(" or ") + " via subagent and verifying with your offered tools; never attempt direct file edits yourself."
+        : "Role scope: read-only. Inspect and report with the offered read/search tools; never attempt file edits.",
+    ] : []),
     child ? "Delegate only to registered child agents: " + (inventory.agents.join(", ") || "none") +
-      ". Use subagent with agent, description, prompt and optional sessionID for a continuation. Put TASK, EXPECTED OUTCOME, REQUIRED TOOLS, MUST DO, MUST NOT DO and CONTEXT in the prompt. A child runs asynchronously; do other independent work or end the turn. Results arrive automatically. Never poll. Categories are expertise descriptions, not dispatch keys. Describe pertinent skills in the child prompt; do not override the configured model."
-      : "There is no child dispatch in this request. Where a workflow calls for another agent, inspect locally within permissions or recommend a separate review; do not invent another agent's verdict.",
+      ". Use subagent with agent, description, prompt and optional sessionID for a continuation. Put TASK, EXPECTED OUTCOME, REQUIRED TOOLS, MUST DO, MUST NOT DO and CONTEXT in the prompt. A child runs asynchronously; do other independent work or end the turn. Results arrive automatically. Never poll. Describe the needed expertise and pertinent skills in the child prompt; do not override the configured model."
+      : "There is no child dispatch in this request. Where a workflow calls for another agent, inspect locally within permissions or recommend a separate review; do not invent another agent's verdict, and do not start another agent by other means such as a CLI or a service run from the shell.",
     "Available skills: " + (inventory.skills.join(", ") || "none") + ". Use the host's offered skill loading mechanism; don't assume names or external runtimes exist.",
+    ...(tracksWork ? [
+      (todo ? "Use todowrite for multi-step work or a requested checklist. Send the full list on each change; mark an item completed only after verifying its result."
+        : "For multi-step work or a requested checklist, keep the checklist in your response.") +
+      " If the user asks only for a checklist, list the proposed items as pending and stop; do not start implementation. Skip tracking for simple questions unless requested.",
+    ] : []),
+    ...(tracksWork || todo || !/todo/i.test(text) ? [] : ["There is no todo tool in this request and nothing tracks todos for you. Where the workflow says to create, update or complete todos, keep them as a short checklist in your response."]),
   ]
   return text + "\n\n" + contract.join("\n")
 }

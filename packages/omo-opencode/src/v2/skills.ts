@@ -21,9 +21,12 @@ export async function registerSkills(ctx: Plugin.Context): Promise<() => Promise
     } },
     events: {},
   }, {
-    list: async () => ({
-      skills: (await ctx.skill.list()).data.map(({id, name, description, path}) => ({id, name, description, path})),
-    }),
+    list: async () => {
+      const location = ctx.location?.directory ? { location: { directory: ctx.location.directory } } : undefined
+      return {
+        skills: (await ctx.skill.list(location)).data.map(({id, name, description, path}) => ({id, name, description, path})),
+      }
+    },
   })
   try {
     const transform = await ctx.skill.transform(addPlanningSkill)

@@ -255,7 +255,11 @@ function cpuModel() {
       if (match?.[1])
         return match[1].trim();
     } catch {}
-  return os4.cpus()[0]?.model?.trim() || undefined;
+  try {
+    return os4.cpus()[0]?.model?.trim() || undefined;
+  } catch {
+    return undefined;
+  }
 }
 function terminalName(env) {
   let program = env.TERM_PROGRAM?.trim();
@@ -299,9 +303,23 @@ function pinnedDisplayPath(filePath, env = process.env) {
   let prefix = root.from.endsWith(path23.sep) ? root.from : root.from + path23.sep;
   return filePath.startsWith(prefix) ? path23.join(root.to, filePath.slice(prefix.length)) : filePath;
 }
+function cpuCores() {
+  try {
+    return os4.availableParallelism();
+  } catch {
+    return undefined;
+  }
+}
+function osKernel() {
+  try {
+    return `${os4.type()} ${os4.release()}`.trim();
+  } catch {
+    return os4.platform();
+  }
+}
 function readWorkstationFacts(env = process.env) {
-  let pinned = pinnedHost(env), cpu = pinned ? pinned.cpuModel : cpuModel(), cores = pinned ? pinned.cores : os4.availableParallelism(), gpu = process.platform === "darwin" && os4.arch() === "arm64" && cpu?.startsWith("Apple ") ? cpu : undefined, terminal = terminalName(env);
-  return { osLine: os4.platform(), kernel: pinned ? pinned.kernel : `${os4.type()} ${os4.release()}`.trim(), arch: os4.arch(), ...cpu === undefined ? {} : { cpu: `${cpu} (${cores} cores)` }, ...gpu === undefined ? {} : { gpu }, ...terminal === undefined ? {} : { terminal } };
+  let pinned = pinnedHost(env), cpu = pinned ? pinned.cpuModel : cpuModel(), cores = pinned ? pinned.cores : cpuCores(), gpu = process.platform === "darwin" && os4.arch() === "arm64" && cpu?.startsWith("Apple ") ? cpu : undefined, terminal = terminalName(env);
+  return { osLine: os4.platform(), kernel: pinned ? pinned.kernel : osKernel(), arch: os4.arch(), ...cpu === undefined ? {} : { cpu: cores === undefined ? cpu : `${cpu} (${cores} cores)` }, ...gpu === undefined ? {} : { gpu }, ...terminal === undefined ? {} : { terminal } };
 }
 var cachedFacts;
 function collectWorkstationFacts() {
@@ -1029,31 +1047,29 @@ function buildClaudeOpus45Prompt(options) {
 function buildClaudeOpus46Prompt(options) {
   return buildDynamicSystemPrompt({ ...options, tuningSection: buildExecutionToolingSection({ toolNames: options.selectedTools, dialect: "claude", sharedSections: options.sharedSections }), workstationDialect: "claude" });
 }
-function buildClaudeOpus47Tuning() {
+function buildClaudeOpus47Tuning(toolNames = []) {
+  const fanOut = toolNames.includes("task") ? `\n\nSpawn the subagents for a fan-out across items or files in the same turn, not one at a time.` : "";
   return `Apply instructions at the scope the user evidently intends: "every", "all", and "each" mean the full set rather than the first item, and a fix that plainly recurs covers every occurrence. State the scope you applied.
 
-Prefer tool calls over reasoning when a tool can resolve the question directly; do not reason past a fact you can look up.
-
-Spawn the subagents for a fan-out across items or files in the same turn, not one at a time.
+Prefer tool calls over reasoning when a tool can resolve the question directly; do not reason past a fact you can look up.${fanOut}
 
 For frontend design with no specified visual direction, derive one from the project's context or propose distinct options before building; do not fall back to your default cream/serif/terracotta house style or generic AI aesthetics.`;
 }
 function buildClaudeOpus47Prompt(options) {
-  return buildDynamicSystemPrompt({ ...options, tuningSection: [buildExecutionToolingSection({ toolNames: options.selectedTools, dialect: "claude", sharedSections: options.sharedSections }), buildClaudeOpus47Tuning()].filter((section) => section.length > 0).join(`
+  return buildDynamicSystemPrompt({ ...options, tuningSection: [buildExecutionToolingSection({ toolNames: options.selectedTools, dialect: "claude", sharedSections: options.sharedSections }), buildClaudeOpus47Tuning(options.selectedTools)].filter((section) => section.length > 0).join(`
 
 `), workstationDialect: "claude" });
 }
-function buildClaudeOpus48Tuning() {
+function buildClaudeOpus48Tuning(toolNames = []) {
+  const fanOut = toolNames.includes("task") ? `\n\nSpawn the subagents for a fan-out across items or files in the same turn, not one at a time.` : "";
   return `Apply instructions at the scope the user evidently intends: "every", "all", and "each" mean the full set rather than the first item, and a fix that plainly recurs covers every occurrence. State the scope you applied.
 
-Prefer tool calls over reasoning when a tool can resolve the question directly; do not reason past a fact you can look up. After a user turn, reason over what changed rather than over the whole conversation.
-
-Spawn the subagents for a fan-out across items or files in the same turn, not one at a time.
+Prefer tool calls over reasoning when a tool can resolve the question directly; do not reason past a fact you can look up. After a user turn, reason over what changed rather than over the whole conversation.${fanOut}
 
 For frontend design with no specified visual direction, derive one from the project's context or propose distinct options before building; do not fall back to your default cream/serif/terracotta house style or generic AI aesthetics.`;
 }
 function buildClaudeOpus48Prompt(options) {
-  return buildDynamicSystemPrompt({ ...options, tuningSection: [buildExecutionToolingSection({ toolNames: options.selectedTools, dialect: "claude", sharedSections: options.sharedSections }), buildClaudeOpus48Tuning()].filter((section) => section.length > 0).join(`
+  return buildDynamicSystemPrompt({ ...options, tuningSection: [buildExecutionToolingSection({ toolNames: options.selectedTools, dialect: "claude", sharedSections: options.sharedSections }), buildClaudeOpus48Tuning(options.selectedTools)].filter((section) => section.length > 0).join(`
 
 `), workstationDialect: "claude" });
 }
@@ -1308,21 +1324,21 @@ var DEEPSEEK_V4_RULES = [{ id: "injected-directive-authority", concern: "harness
 function buildDeepseekV4FlashIntro(modelLabel) {
   return `You are running on ${modelLabel} - fast, literal, and structure-first. Read instructions as decision rules: literal scopes are literal ("every", "all", and "each" mean the full set), mechanical or already-specified work is executed directly, and deliberation is saved for genuine risk - ambiguity, failure, irreversible operations.`;
 }
-function buildDeepseekV4Tuning(preset, intro) {
-  let directives = DEEPSEEK_V4_RULES.filter((rule) => rule.presets.includes(preset)).map((rule) => rule.directive);
+function buildDeepseekV4Tuning(preset, intro, toolNames = []) {
+  let directives = DEEPSEEK_V4_RULES.filter((rule) => rule.presets.includes(preset) && (rule.id !== "todo-discipline" || toolNames.includes("todo"))).map((rule) => rule.directive);
   return [intro, ...directives].join(`
 
 `);
 }
 function buildDeepseekV4FlashPrompt(options) {
-  return buildDynamicSystemPrompt({ ...options, tuningSection: buildDeepseekV4Tuning("deepseek-v4-flash", buildDeepseekV4FlashIntro("DeepSeek V4 Flash")), workstationDialect: "claude" });
+  return buildDynamicSystemPrompt({ ...options, tuningSection: buildDeepseekV4Tuning("deepseek-v4-flash", buildDeepseekV4FlashIntro("DeepSeek V4 Flash"), options.selectedTools), workstationDialect: "claude" });
 }
 function buildDeepseekV4Flash0731Prompt(options) {
-  return buildDynamicSystemPrompt({ ...options, tuningSection: buildDeepseekV4Tuning("deepseek-v4-flash-0731", buildDeepseekV4FlashIntro("DeepSeek V4 Flash (0731 snapshot)")), workstationDialect: "claude" });
+  return buildDynamicSystemPrompt({ ...options, tuningSection: buildDeepseekV4Tuning("deepseek-v4-flash-0731", buildDeepseekV4FlashIntro("DeepSeek V4 Flash (0731 snapshot)"), options.selectedTools), workstationDialect: "claude" });
 }
 var PRO_INTRO = "You are running on DeepSeek V4 Pro - a deep reasoner with a decisive finish. Reasoning depth is a budget spent on the problem, not a ritual: routine classification, file edits, and lookups are decided directly, while hard design and debugging work gets the full depth.";
 function buildDeepseekV4ProPrompt(options) {
-  return buildDynamicSystemPrompt({ ...options, tuningSection: buildDeepseekV4Tuning("deepseek-v4-pro", PRO_INTRO), workstationDialect: "claude" });
+  return buildDynamicSystemPrompt({ ...options, tuningSection: buildDeepseekV4Tuning("deepseek-v4-pro", PRO_INTRO, options.selectedTools), workstationDialect: "claude" });
 }
 var GEMINI_4_ARGON_ROUTING_LINE_RULE = "The line is plain prose, and the tool calls that start the work follow it in the same response";
 var GEMINI_4_ARGON_WORKING_TASK_OPENING = "Writing code is your superpower. A step is solved by writing one `eval` cell that does the work, not by a parade of one-off tool calls: every session tool is reachable from the cell as `tool.<name>(...)`, so the cell reads, searches, inspects, runs commands, and edits files with real control flow - a `for` over every target, an `if`/`else` per case, a `try`/`catch` per item - and fires every independent lookup AT ONCE through `parallel(thunks)`. Bias toward breadth when context is thin: pull in anything even loosely relevant in that wave instead of serially later, since wasted reads cost almost nothing and stale assumptions cost the turn. Reduce in the kernel to the facts the decision needs, keeping every failed or missing item verbatim; a result that hides a failure or a truncated tail is not evidence.\n\nSort the step before you write the cell: independent reads, searches, probes, and edits share one cell; a call whose input is a result you have not seen yet, a deploy, an approval, or a destructive command runs ONE ACTION AT A TIME, each observed before the next. Name the state a cell should produce before it runs and compare the return with that state. When the result must be SEEN rather than read - a page, an image, a layout - make one change, render it, look, then make the next. A direct tool call is the exception, for a single call that settles the step or an action that needs approval; files are read, searched, and edited through the cell's tool calls, never through shell text processing or inline scripts inside a command. Never fill missing parameters with placeholders.";
@@ -1665,7 +1681,7 @@ var APP_STEERING = swap(STEERING, "keep going under the reading you already decl
 var APP_FINAL_MESSAGE_SHAPE = swap(FINAL_MESSAGE_SHAPE, "anything left unverified", GPT_APP_UNVERIFIED_SLOT);
 var SURFACE_DIRECTIVE = { terminal: { steering: STEERING, handoffReport: HANDOFF_REPORT, finalMessageShape: FINAL_MESSAGE_SHAPE }, app: { steering: APP_STEERING, handoffReport: swap(HANDOFF_REPORT, GPT_HANDOFF_MOMENTS.terminal, GPT_HANDOFF_MOMENTS.app), finalMessageShape: APP_FINAL_MESSAGE_SHAPE }, chat: { steering: APP_STEERING, handoffReport: swap(HANDOFF_REPORT, /^[\s\S]*Between handoffs, no narration\. /, `${CHAT_REPLY_RULE} `), finalMessageShape: swap(APP_FINAL_MESSAGE_SHAPE, "The final message of a change is the handoff block and stands alone: the outcome first, then in its You need slot what a reader needs", `${CHAT_FINAL_MESSAGE} and stands alone: the outcome first, then what a reader needs`) } };
 function buildGpt6AstraCore(context) {
-  let toolNames = context.tools.map((tool) => tool.name), rule = (id) => ruleText(id, toolNames), hasEval = toolNames.includes("eval"), monitor = hasEval ? MONITOR_CONDITIONS : MONITOR_CONDITIONS.replace(MONITOR_EVAL_FORM, "A `monitor` CALL").replace(MONITOR_KERNEL_CLAUSE, ""), asyncDefault = hasEval ? ASYNC_DEFAULT : ASYNC_DEFAULT.replace(ASYNC_EVAL_CLAUSE, ASYNC_NO_EVAL_CLAUSE), unrunChecks = context.surface !== "terminal" ? `${GPT_APP_UNRUN_CHECK_RULE} Fix failures your change caused and any that sit in the code you changed; report other pre-existing ones.` : "Say what you could not run and why; fix failures your change caused and any that sit in the code you changed; report other pre-existing ones.", guidelinesAt = context.toolSection.indexOf("## Tool Guidelines"), toolSection = guidelinesAt === -1 ? "" : `
+  let toolNames = context.tools.map((tool) => tool.name), rule = (id) => ruleText(id, toolNames), hasEval = toolNames.includes("eval"), hasBash = toolNames.includes("bash"), hasTask = toolNames.includes("task"), hasMonitor = toolNames.includes("monitor"), monitor = !hasMonitor ? "" : hasEval ? MONITOR_CONDITIONS : MONITOR_CONDITIONS.replace(MONITOR_EVAL_FORM, "A `monitor` CALL").replace(MONITOR_KERNEL_CLAUSE, ""), asyncDefault = hasMonitor ? (hasEval ? ASYNC_DEFAULT : ASYNC_DEFAULT.replace(ASYNC_EVAL_CLAUSE, ASYNC_NO_EVAL_CLAUSE)) : "**ASYNCHRONOUS IS THE DEFAULT FOR LONG-RUNNING CALLS THAT OFFER IT: NEVER SIT ON A `--watch` PROCESS OR POLL IN A LOOP.** Asynchronous calls return a handle at once and deliver their result later as a message; keep working on everything that does not need it.", foreground = hasTask ? FOREGROUND_EXCEPTION : "Block only on a call that finishes within a reply's time and decides your very next call, or on an approval-gated or destructive action you must watch.", asyncSection = hasBash || hasEval || hasTask ? `\n\n## Asynchronous Work\n\n${joinSentences(asyncDefault, foreground, TURN_END_IS_WAIT, monitor)}` : "", delegationLine = joinSentences(hasTask ? DELEGATION2 : "Do the work yourself with the tools in this request: reading, lookups, edits, and checks on your change stay yours.", LEGIBLE_MESSAGES), unrunChecks = context.surface !== "terminal" ? `${GPT_APP_UNRUN_CHECK_RULE} Fix failures your change caused and any that sit in the code you changed; report other pre-existing ones.` : "Say what you could not run and why; fix failures your change caused and any that sit in the code you changed; report other pre-existing ones.", guidelinesAt = context.toolSection.indexOf("## Tool Guidelines"), toolSection = guidelinesAt === -1 ? "" : `
 
 ${context.toolSection.slice(guidelinesAt)}`;
   return `You are ${context.appName ?? APP_NAME}, a coding agent. You and the user share one workspace; carry their intended goal to completion with work indistinguishable from a careful senior engineer's.
@@ -1690,13 +1706,9 @@ ${joinSentences(hasEval ? rule("eval-first-routing") : "Send a step's independen
 
 ${joinSentences("Read a file before claiming what it contains.", rule("lsp-symbol-routing"), "Stop searching once a wave answers the question or two waves add nothing new.")}
 
-${DELEGATION2} ${LEGIBLE_MESSAGES}${rule("todo-granularity") ? `
+${delegationLine}${rule("todo-granularity") ? `
 
-${rule("todo-granularity")}` : ""}
-
-## Asynchronous Work
-
-${asyncDefault} ${FOREGROUND_EXCEPTION} ${TURN_END_IS_WAIT} ${monitor}
+${rule("todo-granularity")}` : ""}${asyncSection}
 
 ## Scope and Recovery
 

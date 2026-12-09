@@ -25,6 +25,12 @@ Environment injection done by the original plugin *outside* its role factory
 is not part of this renderer. Explicit category lists describe available V2
 categories, and skills provided as names use upstream's user-skill display.
 
+At request time `host-prompt-adapter.ts` and `host-prompt-sections.ts` adapt the
+rendered text to the host. Calls to OmO 5.x tools are rewritten for the native
+tools on offer, and the sections that describe category dispatch, the boulder
+completion hook, the todo continuation hook and the `/ulw-execute` notepad
+scaffold are replaced, because this host has none of them.
+
 License: See the original package's [terms](UPSTREAM-LICENSE.md) and
 [notices](UPSTREAM-THIRD-PARTY-NOTICES.md); [Senpi notice](SENPI-NOTICE.md)
 covers the native Senpi preset code. Keep notices alongside derivative copies.

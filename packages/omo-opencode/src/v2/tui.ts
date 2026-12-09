@@ -2,7 +2,7 @@ import type { Plugin } from "@opencode/plugin/tui"
 import type { BoxRenderable, MouseEvent, RGBA } from "@opentui/core"
 import { jsx, jsxs } from "@opentui/solid/jsx-runtime"
 import { sidebarTasks } from "./tui-tasks"
-import { childHistory } from "./tui-history"
+import { agentKey, childHistory } from "./tui-history"
 import { presetPicker } from "./tui-presets"
 
 type Color = RGBA | string
@@ -49,38 +49,31 @@ export async function registerTui(ctx: Plugin.Context): Promise<() => void> {
     render: input => jsxs("box", {
       flexDirection: "column",
       get children() {
-        presets.select(input.sessionID)
+        const preset = presets.view(input.sessionID)
         const rows = tasks.list(input.sessionID)
-        const active = rows.filter(t => t.status === "running")
         const session = ctx.data.session.get(input.sessionID)
         const messages = ctx.data.session.message.list(input.sessionID)
         const lastAgent = messages.findLast(m => m.type === "agent-switched" || m.type === "assistant")
         const primary = session?.agent ?? lastAgent?.agent
         const children = childHistory(ctx.data.session, input.sessionID, messages, rows)
-        const participants = new Set([...(primary ? [primary.toLowerCase()] : []), ...children.map(c => c.agent.toLowerCase())])
         const catalog = agents.list(ctx.location) ?? []
+        const primaryKey = primary ? agentKey(catalog, primary) : undefined
+        const participants = new Set([...(primaryKey ? [primaryKey] : []), ...children.map(c => agentKey(catalog, c.agent))])
         const roster = [...participants].map(id => {
           const agent = catalog.find(a => a.id.toLowerCase() === id) ?? { id, name: id, model: undefined, color: undefined }
-          const targets = children.filter(c => c.agent.toLowerCase() === id)
+          const targets = children.filter(c => agentKey(catalog, c.agent) === id)
           const runningCount = targets.filter(c => c.status === "running").length
-          const isPrimary = id === primary?.toLowerCase()
+          const isPrimary = id === primaryKey
           const childID = targets[0]?.id
           const model = isPrimary ? session?.model ?? agent.model
             : (childID && (targets.length === 1 || runningCount === 1) ? ctx.data.session.get(childID)?.model : undefined) ?? agent.model ?? session?.model
           return { agent, targets, running: runningCount > 0, model, isPrimary }
         }).sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || Number(b.running) - Number(a.running))
         return [
-          cell(`Tasks · ${active.length} running`, text.feedback.info.base),
-          ...rows.slice(0, 5).map(({ target, status, title }) => jsxs("box", {
-            flexDirection: "row",
-            ...(target ? interactive(() => go(target.sessionID), ctx.theme.background.base) : {}),
-            children: [cell(status, statusColor[status], 10), cell(title, text.base)],
-          })),
-          ...(rows.length > 5 ? [cell(`+${rows.length - 5} more`, text.muted)] : []),
           jsxs("box", {
-            flexDirection: "row", marginTop: 1,
+            flexDirection: "row",
             ...interactive(() => { void presets.open(input.sessionID) }, ctx.theme.background.base),
-            children: [cell("Preset", text.muted, 8), cell(presets.state.busy ? "Selecting…" : presets.state.error ? "Unavailable — retry" : presets.state.value ? presets.state.value.selected ?? "Session defaults" : "Loading…", text.feedback.info.base)],
+            children: [cell("Preset", text.muted, 8), cell(preset.busy ? "Selecting…" : preset.error ? "Unavailable — retry" : preset.value ? preset.value.selected ?? "Session defaults" : "Loading…", text.feedback.info.base)],
           }),
           jsx("text", { marginTop: 1, fg: text.feedback.info.base, children: "Models" }),
           jsxs("box", { flexDirection: "row", columnGap: 1, children: [cell("", text.muted, 1), cell("Agent", text.muted, agentColumnWidth), cell("Model", text.muted)] }),

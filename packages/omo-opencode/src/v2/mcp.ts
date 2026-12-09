@@ -2,28 +2,14 @@ import type { Plugin } from "@opencode/plugin"
 import { z } from "zod"
 
 /**
- * [OMC] v2 MCP injection port (task 14a).
+ * Optional builtin MCP servers (plugin option `builtinMcps: true`).
  *
- * Ports the V1 builtin MCP injection (`src/mcp/index.ts`
- * `createBuiltinMcps`) + `applyMcpConfig` merge to the V2 plugin contract:
+ * OmO used to inject `websearch` (exa or tavily), `context7`, `grep_app` and `lsp` itself.
+ * OpenCode 2 reads MCP servers from the host config (`mcp.servers`), which stays
+ * authoritative: the builtin set is off by default, and when it is enabled a server the
+ * host already defines (including a disabled one) is never replaced.
  *
- *   V1 `config.mcp` object (name → `{type, url|command, enabled, …}`) built
- *   programmatically by the plugin → V2 `ctx.mcp.transform(editor =>
- *   editor.set(name, ServerConfig))`.
- *
- * Config-shape migration (V1 → V2, verified against the installed 2.0.20
- * `@opencode/schema` — `dist/mcp.d.ts`):
- *
- *   - `enabled: boolean`  →  `disabled?: boolean` (inverted; absent = enabled)
- *   - remote: `url`, `headers`, `oauth`  →  same (all optional except `url`)
- *   - local:  `command: string[]`, `cwd`, `environment`  →  same
- *
- * The V1 inventory injected here is the *builtin* set: `websearch` (exa /
- * tavily), `context7`, `grep_app`, `lsp`. User-config MCP servers (the 15
- * servers in `opencode.json`, e.g. jina-reader/linkup/you/tinyfish) are NOT
- * re-injected — V2 already auto-normalizes the `mcp` map into `mcp.servers`
- * in-memory (see docs/v2-config-normalization.md), so parity only requires the
- * builtin set to be injected programmatically.
+ * Shape note: V1 `enabled: boolean` becomes the optional V2 `disabled` flag.
  */
 
 // ---------------------------------------------------------------------------
@@ -149,21 +135,18 @@ export function createWebsearchConfig(
 }
 
 /**
- * LSP builtin (parity with src/mcp/lsp.ts `createLspMcpConfig`). V1 sets
- * `enabled: false` when the lsp-daemon CLI is not resolvable; the isolated V2
- * harness has no daemon, so this injects a disabled local server. The full
- * daemon bootstrap (ancestor CLI resolver + npm install steps) is NOT ported —
- * see the honest-limitation note in the task evidence.
+ * The lsp server exists only when `OMO_LSP_DAEMON_CLI` names the daemon CLI. Without it
+ * nothing is registered: a placeholder would only add a dead entry to the host's list.
  */
 export function createLspServerConfig(
   env: Record<string, string | undefined> = process.env,
-): V1LocalMcpConfig {
+): V1LocalMcpConfig | undefined {
   const daemonCli = env.OMO_LSP_DAEMON_CLI
-  const available = typeof daemonCli === "string" && daemonCli.length > 0
+  if (typeof daemonCli !== "string" || daemonCli.length === 0) return undefined
   return {
     type: "local",
-    command: available ? [daemonCli, "mcp"] : ["node", "-e", "process.exit(1)"],
-    enabled: available,
+    command: [daemonCli, "mcp"],
+    enabled: true,
     ...(env.LSP_TOOLS_MCP_CWD !== undefined ? { cwd: env.LSP_TOOLS_MCP_CWD } : {}),
   }
 }
@@ -194,7 +177,8 @@ export function createBuiltinMcps(options: BuiltinMcpOptions = {}): Record<strin
     mcps.grep_app = createGrepAppConfig()
   }
   if (!disabled.has("lsp")) {
-    mcps.lsp = createLspServerConfig(env)
+    const lsp = createLspServerConfig(env)
+    if (lsp) mcps.lsp = lsp
   }
 
   return mcps
@@ -203,14 +187,6 @@ export function createBuiltinMcps(options: BuiltinMcpOptions = {}): Record<strin
 // ---------------------------------------------------------------------------
 // Registration
 // ---------------------------------------------------------------------------
-
-export type RegisterMcpOptions = BuiltinMcpOptions & {
-  /**
-   * Additional servers merged after the builtin set (used by the task-14
-   * fixture to inject a local stdio server for the runtime proof).
-   */
-  readonly extraServers?: Readonly<Record<string, V1McpConfig>>
-}
 
 const omoMcpRpc = {
   id: "omo.mcp",
@@ -229,38 +205,39 @@ const omoMcpRpc = {
 
 export async function registerMcp(
   ctx: PluginContext,
-  options: RegisterMcpOptions = {},
+  options: BuiltinMcpOptions = {},
 ): Promise<() => Promise<void>> {
   // Existing host configuration is authoritative, including intentionally disabled servers.
-  const builtins = ctx.options.builtinMcps === true ? createBuiltinMcps(options) : {}
-  const servers: Record<string, V1McpConfig> = { ...builtins, ...(options.extraServers ?? {}) }
-
-  for (const [name, v1] of Object.entries(servers)) {
-    const v2 = toV2ServerConfig(v1)
-    await ctx.mcp.transform((editor) => {
-      if (editor.get(name) === undefined) editor.set(name, v2)
-    })
-  }
-
-  // Diagnostic RPC (id "omo.mcp") — exposes the live `ctx.mcp.list()` so the
-  // runtime proof can assert the injected servers are visible to the session.
-  const rpc = await ctx.rpc.register(
-    omoMcpRpc,
-    {
-      list: async () => {
-        const result = await ctx.mcp.list()
-        return {
-          servers: result.data.map((server) => ({
-            name: server.name,
-            status: server.status.status,
-            ...("error" in server.status ? { error: server.status.error } : {}),
-          })),
-        }
+  const servers = ctx.options.builtinMcps === true ? createBuiltinMcps(options) : {}
+  const registrations: { dispose(): Promise<void> }[] = []
+  const cleanup = async () => { for (const handle of registrations.splice(0).reverse()) await handle.dispose() }
+  try {
+    for (const [name, v1] of Object.entries(servers)) {
+      const v2 = toV2ServerConfig(v1)
+      registrations.push(await ctx.mcp.transform((editor) => {
+        if (editor.get(name) === undefined) editor.set(name, v2)
+      }))
+    }
+    // Diagnostic RPC (id "omo.mcp"): the live `ctx.mcp.list()`, to check which servers a session sees.
+    registrations.push(await ctx.rpc.register(
+      omoMcpRpc,
+      {
+        list: async () => {
+          const location = ctx.location?.directory ? { location: { directory: ctx.location.directory } } : undefined
+          const result = await ctx.mcp.list(location)
+          return {
+            servers: result.data.map((server) => ({
+              name: server.name,
+              status: server.status.status,
+              ...("error" in server.status ? { error: server.status.error } : {}),
+            })),
+          }
+        },
       },
-    },
-  )
-
-  return async () => {
-    await rpc.dispose()
+    ))
+    return cleanup
+  } catch (error) {
+    await cleanup()
+    throw error
   }
 }

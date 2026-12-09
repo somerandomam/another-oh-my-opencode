@@ -12,17 +12,30 @@ export interface OriginalPromptContext {
   categories?: readonly string[]
 }
 
+// Upstream native presets gate rules on V1/Senpi tool IDs; host-prompt-adapter maps rendered names back.
+function nativeFrameTools(tools: readonly string[]): string[] {
+  return [...new Set(tools.map(name =>
+    name === "subagent" ? "task"
+      : name === "patch" && !tools.includes("apply_patch") ? "apply_patch"
+      : name === "shell" && !tools.includes("bash") ? "bash"
+      : name === "execute" && !tools.includes("eval") ? "eval"
+      : (name === "websearch" || name === "websearch_web_search_exa") && !tools.includes("web_search") ? "web_search"
+      : name,
+  ))]
+}
+
 export function renderOriginalPrompt(role: string, model: string, context: OriginalPromptContext): string | undefined {
-  const core = (body: string, restriction?: "hephaestus") => buildNativeAgentPrompt(model, body, context.tools, restriction)
+  const frameTools = nativeFrameTools(context.tools)
+  const core = (body: string, restriction?: "hephaestus") => buildNativeAgentPrompt(model, body, frameTools, restriction)
   switch (role) {
     case "explore": return data.explore
     case "librarian": return librarianPrompt()
     case "multimodal-looker": return data.looker
     case "sisyphus-junior": return core(withRefusalRule(data.junior))
-    case "prometheus": return core(data.prometheus)
-    case "metis": return core(data.metis[isKimiK2CodeModel(model) ? 1 : 0])
-    case "momus": return core(data.momus[isGpt5_6Model(model) || isGpt6Model(model) ? 2 : isGptModel(model) ? 1 : 0])
-    case "oracle": return core(data.oracle[isGpt5_5Model(model) || isGpt5_6Model(model) || isGpt6Model(model) ? 2 : isGptModel(model) ? 1 : 0])
+    case "prometheus": return withRefusalRule(data.prometheus)
+    case "metis": return withRefusalRule(data.metis[isKimiK2CodeModel(model) ? 1 : 0])
+    case "momus": return withRefusalRule(data.momus[isGpt5_6Model(model) || isGpt6Model(model) ? 2 : isGptModel(model) ? 1 : 0])
+    case "oracle": return withRefusalRule(data.oracle[isGpt5_5Model(model) || isGpt5_6Model(model) || isGpt6Model(model) ? 2 : isGptModel(model) ? 1 : 0])
     case "sisyphus":
     case "atlas":
     case "hephaestus": {

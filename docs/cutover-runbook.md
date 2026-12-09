@@ -1,5 +1,7 @@
 # Cutover Runbook — opencode V2 Migration (zrouter internal tooling)
 
+> **Historical (fazulfi/omo-v2, OpenCode 2.0.20).** This document records the original port and its rehearsals, not the current 2.4.x code. Modules it names, such as `orchestration.ts`, `client.ts` and `config-migration.ts`, no longer exist. For current behavior read the [README](../README.md).
+
 Status: **REHEARSED (task 20)** — cutover execution is gated on explicit owner approval (HALT gate, task 21).
 
 Scope: switching the owner's daily-driver CLI from opencode V1 (`opencode-ai@1.18.x`, OMC 5.1.x V1 plugin) to opencode V2 (`@opencode/cli@2.0.20` + the ported `oh-my-openagent` V2 plugin + DCP 3.2.0 + tokenscope PR#50 build).

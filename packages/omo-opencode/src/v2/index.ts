@@ -6,6 +6,7 @@ import { registerMcp } from "./mcp"
 import { registerSkills } from "./skills"
 import { registerToolsAndHooks } from "./tools"
 import { registerPresets } from "./presets"
+import { registerPresetCleanup } from "./preset-cleanup"
 
 /**
  * [OMC] v2 entry point — full server-side wiring (tasks 9-15).
@@ -45,7 +46,7 @@ export const omoV2Plugin = Plugin.define({
       }
     }
     try {
-      for (const register of [registerToolsAndHooks, registerPlanWriter, registerAgents, registerMcp, registerSkills, registerPresets]) {
+      for (const register of [registerToolsAndHooks, registerPlanWriter, registerAgents, registerMcp, registerSkills, registerPresets, registerPresetCleanup]) {
         cleanups.push(await register(ctx))
       }
       const status = await ctx.rpc.register(bootstrapRpc, {

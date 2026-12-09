@@ -1,6 +1,25 @@
-import type { JobInfo, SessionMessageInfo } from "@opencode/client"
-import type { Plugin } from "@opencode/plugin/tui"
+import type { JobInfo } from "@opencode/client"
 import type { SidebarJob } from "./tui-tasks"
+
+// Only the fields this view reads, so it depends on the host's shapes no more than it must.
+interface ChildSession {
+  readonly parentID?: string
+  readonly agent?: string
+  readonly fork?: unknown
+  readonly title?: string
+  readonly outcome?: string
+  readonly time: { readonly updated: number; readonly archived?: number }
+}
+interface SessionLookup {
+  family(id: string): readonly string[]
+  get(id: string): ChildSession | undefined
+}
+interface HistoryMessage {
+  readonly type: string
+  readonly metadata?: Readonly<Record<string, unknown>>
+  readonly description?: string
+  readonly time: { readonly created: number }
+}
 
 interface Child {
   id: string
@@ -10,8 +29,18 @@ interface Child {
   time: number
 }
 
+/**
+ * Jobs and completion notices name a child by display name ("Multimodal Looker"), sessions by
+ * id ("multimodal-looker"). Resolve either to one lower-case catalog id so a role is one row.
+ */
+export function agentKey(catalog: readonly { readonly id: string; readonly name?: string }[], label: string): string {
+  const wanted = label.toLowerCase()
+  const match = catalog.find(agent => agent.id.toLowerCase() === wanted) ?? catalog.find(agent => agent.name?.toLowerCase() === wanted)
+  return (match?.id ?? label).toLowerCase()
+}
+
 /** OpenCode stores the conversations; only build a view of this parent's children. */
-export function childHistory(sessions: Plugin.Context["data"]["session"], parent: string, messages: readonly SessionMessageInfo[], jobs: readonly SidebarJob[]) {
+export function childHistory(sessions: SessionLookup, parent: string, messages: readonly HistoryMessage[], jobs: readonly SidebarJob[]) {
   const byID = new Map<string, Child>()
   function add(child: Child) {
     const previous = byID.get(child.id)

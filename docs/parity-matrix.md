@@ -1,5 +1,7 @@
 # Runtime Parity Matrix — OMC V2 Port (Task 19)
 
+> **Historical (fazulfi/omo-v2, OpenCode 2.0.20).** This document records the original port and its rehearsals, not the current 2.4.x code. Modules it names, such as `orchestration.ts`, `client.ts` and `config-migration.ts`, no longer exist. For current behavior read the [README](../README.md).
+
 > Target: 100% PASS per owner-used feature (inventory dari `docs/v2-api-mapping.md`, task 5).
 > Setiap baris = skenario runtime nyata di harness V2 (`@opencode/cli@2.0.20`, task-16 stack:
 > OMC v2 port + DCP 3.2.0 + tokenscope PR #50 dimuat bersamaan) dengan bukti perintah + output.

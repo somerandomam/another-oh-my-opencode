@@ -116,6 +116,7 @@
     "build": "bun run script/build.ts",
     "build:v2": "OMO_BUILD_PROFILE=opencode-v2 bun run script/build.ts && tsc -p script/tsconfig.build-v2.json && bun run script/stage-opencode-v2.ts",
     "typecheck:v2:tui": "tsgo --ignoreConfig --noEmit --strict --skipLibCheck --target esnext --lib esnext --module preserve --types bun-types packages/omo-opencode/src/v2/tui-entry.ts",
+    "test:v2": "bun --config=bunfig.v2.toml test --timeout 20000",
     "build:cli-node": "bun run script/build-cli-node.ts",
     "build:codex-install": "bun run script/build-codex-install.ts",
     "install:codex-dev": "bun run script/build-codex-install.ts && bun run script/install-codex-dev.ts",

@@ -1,0 +1,4 @@
+# Light config for the OpenCode 2 port tests (packages/omo-opencode/src/v2). Unlike bunfig.toml it
+# has no preload, so it does not need the vendored lsp-daemon build.
+[test]
+root = "packages/omo-opencode/src/v2"

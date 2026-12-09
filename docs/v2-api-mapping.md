@@ -1,5 +1,7 @@
 # V1 → V2 API Mapping — `oh-my-openagent` port
 
+> **Historical (fazulfi/omo-v2, OpenCode 2.0.20).** This document records the original port and its rehearsals, not the current 2.4.x code. Modules it names, such as `orchestration.ts`, `client.ts` and `config-migration.ts`, no longer exist. For current behavior read the [README](../README.md).
+
 > **Task 5** of `opencode-v2-migration` (approved plan). This document is the GO/NO-GO basis for Wave 2 of the port.
 >
 > **Scope:** `packages/omo-opencode/src` — the authored plugin package (the OpenCode V1 integration surface).
