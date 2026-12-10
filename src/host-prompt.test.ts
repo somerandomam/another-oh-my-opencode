@@ -12,7 +12,8 @@ const catalog = [
 describe("eligibleChildren", () => {
   test("#given a description that lists children #when one is absent #then only the advertised ones are eligible", () => {
     // given
-    const description = "Spawns an agent.\n\nAvailable subagents:\n- oracle: Read-only advisor.\n- unknown: Not in the catalog."
+    const description =
+      "Spawns an agent.\n\nAvailable subagents:\n- oracle: Read-only advisor.\n- unknown: Not in the catalog."
 
     // when
     const children = eligibleChildren(description, catalog)
@@ -23,7 +24,11 @@ describe("eligibleChildren", () => {
 
   test("#given the description the host leaves when no child is eligible #when children are resolved #then the catalog does not widen the result", () => {
     // given
-    const descriptions = ["Spawns an agent in a child session to work on the specified task.", "Spawns an agent.\n\nAvailable subagents: none", "Ask the oracle or explore the code yourself."]
+    const descriptions = [
+      "Spawns an agent in a child session to work on the specified task.",
+      "Spawns an agent.\n\nAvailable subagents: none",
+      "Ask the oracle or explore the code yourself.",
+    ]
 
     for (const description of descriptions) {
       // when
@@ -36,7 +41,8 @@ describe("eligibleChildren", () => {
 
   test("#given list items with other bullet or emphasis markup #when children are resolved #then the IDs heading an item are eligible", () => {
     // given
-    const description = "Agents you may call:\n* **oracle** - Read-only advisor.\n1. `explore` (fast search)\n- primary sisyphus is listed second: not a head\n- summary: hidden in the catalog"
+    const description =
+      "Agents you may call:\n* **oracle** - Read-only advisor.\n1. `explore` (fast search)\n- primary sisyphus is listed second: not a head\n- summary: hidden in the catalog"
 
     // when
     const children = eligibleChildren(description, catalog)
@@ -50,7 +56,10 @@ describe("eligibleChildren", () => {
     const prefixed = [{ id: "sisyphus", hidden: false, mode: "all" }, ...catalog.slice(1)]
 
     // when
-    const children = eligibleChildren("Available subagents:\n- sisyphus-junior: Focused executor.", prefixed)
+    const children = eligibleChildren(
+      "Available subagents:\n- sisyphus-junior: Focused executor.",
+      prefixed,
+    )
 
     // then
     expect(children).toEqual(["sisyphus-junior"])
@@ -76,7 +85,14 @@ describe("changesFiles", () => {
   })
 
   test("#given a closed role with a blanket deny and an allowlist of read tools #when its rules are read #then it cannot change files", () => {
-    expect(changesFiles([allow, deny, { action: "read", resource: "*", effect: "allow" }, { action: "grep", resource: "*", effect: "allow" }])).toBe(false)
+    expect(
+      changesFiles([
+        allow,
+        deny,
+        { action: "read", resource: "*", effect: "allow" },
+        { action: "grep", resource: "*", effect: "allow" },
+      ]),
+    ).toBe(false)
   })
 
   test("#given an agent whose edit action is denied by name or by pattern #when its rules are read #then it cannot change files", () => {
@@ -89,7 +105,9 @@ describe("changesFiles", () => {
   })
 
   test("#given edits denied for some paths only #when its rules are read #then it can change files", () => {
-    expect(changesFiles([allow, { action: "edit", resource: "secrets/**", effect: "deny" }])).toBe(true)
+    expect(changesFiles([allow, { action: "edit", resource: "secrets/**", effect: "deny" }])).toBe(
+      true,
+    )
   })
 
   test("#given a deny for another action #when its rules are read #then it can change files", () => {

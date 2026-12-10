@@ -14,58 +14,108 @@ interface Role {
   extensible?: boolean
 }
 
-const graph = ["explore", "node", "search", "callers", "callees", "impact", "files", "status"].map(name => "codegraph_codegraph_" + name)
+const graph = ["explore", "node", "search", "callers", "callees", "impact", "files", "status"].map(
+  name => "codegraph_codegraph_" + name,
+)
 const inspect = ["read", "glob", "grep", "lsp", ...graph]
 const planActions = ["read", "glob", "grep", "question", "skill", planTool]
 const research = [
-  ...inspect, "webfetch", "websearch", "websearch_web_search_exa",
-  "context7_resolve-library-id", "context7_query-docs", "gh_grep_searchGitHub", "grep_app_searchGitHub",
+  ...inspect,
+  "webfetch",
+  "websearch",
+  "websearch_web_search_exa",
+  "context7_resolve-library-id",
+  "context7_query-docs",
+  "gh_grep_searchGitHub",
+  "grep_app_searchGitHub",
 ]
 
 const roles: readonly Role[] = [
   {
-    id: "prometheus", name: "Prometheus", color: "#FF5722", mode: "primary", allowOnly: planActions,
-    description: "Interviews, researches and writes work plans; never implements or delegates implementation.",
+    id: "prometheus",
+    name: "Prometheus",
+    color: "#FF5722",
+    mode: "primary",
+    allowOnly: planActions,
+    description:
+      "Interviews, researches and writes work plans; never implements or delegates implementation.",
   },
   {
-    id: "sisyphus", name: "Sisyphus", color: "#00CED1", mode: "primary",
+    id: "sisyphus",
+    name: "Sisyphus",
+    color: "#00CED1",
+    mode: "primary",
     description: "Plans, delegates independent work and verifies the integrated result.",
   },
   {
-    id: "hephaestus", name: "Hephaestus", color: "#D97706", mode: "primary",
+    id: "hephaestus",
+    name: "Hephaestus",
+    color: "#D97706",
+    mode: "primary",
     description: "Autonomous implementation specialist for difficult end-to-end changes.",
   },
   {
-    id: "atlas", name: "Atlas", color: "#10B981", mode: "primary",
+    id: "atlas",
+    name: "Atlas",
+    color: "#10B981",
+    mode: "primary",
     description: "Coordinates an existing work plan through verified completion.",
   },
   {
-    id: "oracle", name: "Oracle", mode: "subagent", allowOnly: inspect, extensible: true,
+    id: "oracle",
+    name: "Oracle",
+    mode: "subagent",
+    allowOnly: inspect,
+    extensible: true,
     description: "Read-only advisor for hard debugging and architecture decisions.",
   },
   {
-    id: "librarian", name: "Librarian", mode: "subagent", allowOnly: research, extensible: true,
+    id: "librarian",
+    name: "Librarian",
+    mode: "subagent",
+    allowOnly: research,
+    extensible: true,
     description: "Researches upstream code, versioned documentation and implementation examples.",
   },
   {
-    id: "explore", name: "Explore", mode: "subagent", allowOnly: inspect, extensible: true,
+    id: "explore",
+    name: "Explore",
+    mode: "subagent",
+    allowOnly: inspect,
+    extensible: true,
     description: "Finds concrete files, symbols and relationships in the current project.",
   },
   {
-    id: "multimodal-looker", name: "Multimodal Looker", mode: "subagent", allowOnly: ["read"],
+    id: "multimodal-looker",
+    name: "Multimodal Looker",
+    mode: "subagent",
+    allowOnly: ["read"],
     description: "Interprets supplied images and documents without modifying them.",
   },
   {
-    id: "metis", name: "Metis", mode: "subagent", allowOnly: inspect, extensible: true,
+    id: "metis",
+    name: "Metis",
+    mode: "subagent",
+    allowOnly: inspect,
+    extensible: true,
     description: "Identifies hidden requirements, ambiguities and risks before planning.",
   },
   {
-    id: "momus", name: "Momus", mode: "subagent", allowOnly: inspect, extensible: true,
-    description: "Reviews work plans for blocking dependencies, missing references and unverifiable steps.",
+    id: "momus",
+    name: "Momus",
+    mode: "subagent",
+    allowOnly: inspect,
+    extensible: true,
+    description:
+      "Reviews work plans for blocking dependencies, missing references and unverifiable steps.",
   },
   {
-    id: "sisyphus-junior", name: "Sisyphus-Junior", color: "#20B2AA", mode: "subagent",
-    description: "Focused executor: implements and verifies a bounded task without further delegation.",
+    id: "sisyphus-junior",
+    name: "Sisyphus-Junior",
+    color: "#20B2AA",
+    mode: "subagent",
+    description:
+      "Focused executor: implements and verifies a bounded task without further delegation.",
   },
 ]
 
@@ -77,7 +127,16 @@ const roles: readonly Role[] = [
 export function readOnlyExtras(options: Readonly<Record<string, unknown>>): string[] {
   const value = options.readOnlyTools
   if (!Array.isArray(value)) return []
-  return [...new Set(value.filter((item): item is string => typeof item === "string" && item.trim() !== "" && item.trim() !== "*").map(item => item.trim()))]
+  return [
+    ...new Set(
+      value
+        .filter(
+          (item): item is string =>
+            typeof item === "string" && item.trim() !== "" && item.trim() !== "*",
+        )
+        .map(item => item.trim()),
+    ),
+  ]
 }
 
 /**
@@ -93,24 +152,31 @@ export async function registerAgents(ctx: Plugin.Context): Promise<() => Promise
   const registration = await ctx.agent.transform(editor => {
     for (const role of roles) {
       if (editor.get(role.id) !== undefined) {
-        if (role.id === "explore") editor.update(role.id, agent => {
-          agent.system = marker(role.id)
-          agent.permissions.push(...extras.map(action => ({ action, resource: "*", effect: "allow" as const })))
-        })
+        if (role.id === "explore")
+          editor.update(role.id, agent => {
+            agent.system = marker(role.id)
+            agent.permissions.push(
+              ...extras.map(action => ({ action, resource: "*", effect: "allow" as const })),
+            )
+          })
         continue
       }
-      const allowOnly = role.allowOnly && role.extensible ? [...role.allowOnly, ...extras] : role.allowOnly
+      const allowOnly =
+        role.allowOnly && role.extensible ? [...role.allowOnly, ...extras] : role.allowOnly
       editor.update(role.id, agent => {
         agent.name = Agent.Name.make(role.name)
-        agent.description = role.id === "multimodal-looker" && readsAudioVideo
-          ? "Interprets supplied images, audio, video and documents without modifying them."
-          : role.description
+        agent.description =
+          role.id === "multimodal-looker" && readsAudioVideo
+            ? "Interprets supplied images, audio, video and documents without modifying them."
+            : role.description
         agent.mode = role.mode
         agent.system = marker(role.id)
         if (role.color !== undefined) agent.color = role.color
         if (allowOnly !== undefined) {
           // Retain the SDK's path-specific read protections after the general allow.
-          const guardedReads = agent.permissions.filter(r => r.action === "read" && r.resource !== "*")
+          const guardedReads = agent.permissions.filter(
+            r => r.action === "read" && r.resource !== "*",
+          )
           agent.permissions.push(
             { action: "*", resource: "*", effect: "deny" },
             ...allowOnly.map(action => ({ action, resource: "*", effect: "allow" as const })),
@@ -127,6 +193,15 @@ export async function registerAgents(ctx: Plugin.Context): Promise<() => Promise
   })
   try {
     const prompts = await registerRolePrompts(ctx, planActions, readsAudioVideo)
-    return async () => { try { await prompts() } finally { await registration.dispose() } }
-  } catch (error) { await registration.dispose(); throw error }
+    return async () => {
+      try {
+        await prompts()
+      } finally {
+        await registration.dispose()
+      }
+    }
+  } catch (error) {
+    await registration.dispose()
+    throw error
+  }
 }

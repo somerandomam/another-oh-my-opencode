@@ -96,6 +96,7 @@ Keys are agent IDs; values use `provider/model` or `provider/model#variant`. Inc
 ```sh
 bun run test        # unit tests, next to the sources in src/
 bun run typecheck   # server and TUI sources
+bun run format      # Biome; format:check only reports
 bun run gate:v1-imports && bun run gate:any && bun run gate:deps   # static gates
 ```
 

@@ -72,6 +72,7 @@ bun install --frozen-lockfile --ignore-scripts
 bun run build             # dist/opencode-plugin, the directory OpenCode loads
 bun run test              # unit tests in src/
 bun run typecheck         # tsc --noEmit over src/ and script/ (test files are not typechecked)
+bun run format            # Biome formatter; `bun run format:check` only reports
 bun run gate:v1-imports   # no @opencode-ai/* (OpenCode 1 SDK) imports
 bun run gate:any          # no `: any`
 bun run gate:deps         # every @opencode/* dependency pinned to exactly 2.4.6
@@ -98,6 +99,7 @@ These names are stored in user configs, sessions and plugin storage. Renaming on
 - **Dependencies:** `@opencode/*` pinned exactly. The host provides `@opencode/*` and `@opentui/*` at runtime, so the build keeps them external.
 - **Tests:** `bun:test`, co-located `*.test.ts`, given/when/then: `#given` / `#when` / `#then` prefixes or `// given`, `// when`, `// then` comments.
 - **Files:** kebab-case names; no catch-all files (`utils.ts`, `helpers.ts`, `service.ts`).
+- **Formatting:** Biome, configured in `biome.json`: two spaces, double quotes, no semicolons, 100 columns. It formats code and JSON only. Markdown (prompts, licenses, notices) and the generated prompt files are excluded and must stay that way.
 
 ## ANTI-PATTERNS (BLOCKING)
 

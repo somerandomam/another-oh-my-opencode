@@ -28,12 +28,23 @@ async function* keys(ctx: Plugin.Context, prefix: string, signal: AbortSignal) {
   }
 }
 
-async function removeState(ctx: Plugin.Context, id: string, signal: AbortSignal, extraKeys: readonly string[] = []) {
+async function removeState(
+  ctx: Plugin.Context,
+  id: string,
+  signal: AbortSignal,
+  extraKeys: readonly string[] = [],
+) {
   await ensurePresetChildAppliedIndex(ctx, signal)
   await withPresetSession(id, async () => {
     if ("get" in ctx.storage && typeof ctx.storage.get === "function") {
       const current = await ctx.storage.get(appliedPrefix + id)
-      if (typeof current === "object" && current !== null && "root" in current && typeof current.root === "string" && current.root) {
+      if (
+        typeof current === "object" &&
+        current !== null &&
+        "root" in current &&
+        typeof current.root === "string" &&
+        current.root
+      ) {
         await ctx.storage.remove(presetChildAppliedKey(current.root, id))
       }
     }
@@ -45,7 +56,8 @@ async function removeState(ctx: Plugin.Context, id: string, signal: AbortSignal,
       if (signal.aborted) return
       await ctx.storage.remove(extra)
     }
-    for await (const key of keys(ctx, presetReceiptPrefix(id), signal)) await ctx.storage.remove(key)
+    for await (const key of keys(ctx, presetReceiptPrefix(id), signal))
+      await ctx.storage.remove(key)
     for await (const key of keys(ctx, presetChildAppliedPrefix(id), signal)) {
       const pair = parsePresetChildAppliedKey(key)
       if (pair && pair.rootID === id && pair.childID !== id) {
@@ -64,7 +76,11 @@ function receiptOwner(key: string): string | undefined {
   // Receipt keys contain two independently JSON-quoted IDs, not two colon-delimited strings.
   const match = /^("(?:[^"\\]|\\.)*"):/.exec(key.slice(receiptPrefix.length))
   if (!match) return
-  try { return JSON.parse(match[1]) } catch { return }
+  try {
+    return JSON.parse(match[1])
+  } catch {
+    return
+  }
 }
 
 async function catchUp(ctx: Plugin.Context, signal: AbortSignal) {
@@ -90,11 +106,16 @@ async function catchUp(ctx: Plugin.Context, signal: AbortSignal) {
   let incomplete: unknown
   for (const sessionID of ids) {
     if (signal.aborted) return
-    try { await ctx.session.get({ sessionID }) }
-    catch (error) {
+    try {
+      await ctx.session.get({ sessionID })
+    } catch (error) {
       // The in-process session domain and HTTP client use different tags for the same lookup.
-      if (typeof error === "object" && error !== null && "_tag" in error &&
-        (error._tag === "Session.NotFoundError" || error._tag === "SessionNotFoundError")) {
+      if (
+        typeof error === "object" &&
+        error !== null &&
+        "_tag" in error &&
+        (error._tag === "Session.NotFoundError" || error._tag === "SessionNotFoundError")
+      ) {
         if ("sessionID" in error && error.sessionID === sessionID)
           await removeState(ctx, sessionID, signal, childIndexByChild.get(sessionID))
       } else incomplete ??= error
@@ -103,7 +124,8 @@ async function catchUp(ctx: Plugin.Context, signal: AbortSignal) {
   if (incomplete !== undefined) throw incomplete
 }
 
-const firstPause = 100, longestPause = 60_000
+const firstPause = 100,
+  longestPause = 60_000
 
 /** The wait before subscribing again: it doubles while streams end early and starts over after one that held. */
 export function retryPause(last: number | undefined, held: number): number {
@@ -122,23 +144,36 @@ export function registerPresetCleanup(ctx: Plugin.Context): () => Promise<void> 
       async function listen() {
         try {
           for await (const event of ctx.event.subscribe({ types: ["session.deleted"], signal })) {
-            if (event.type === "session.deleted") await removeState(ctx, event.data.sessionID, signal)
+            if (event.type === "session.deleted")
+              await removeState(ctx, event.data.sessionID, signal)
           }
-        } finally { held = Date.now() - opened }
+        } finally {
+          held = Date.now() - opened
+        }
       }
       // Subscribe before scanning so a delete during the snapshot is queued as a live event.
       // A stream that ends or fails must not cut the sweep short; a failed sweep ends the attempt.
       const results = await Promise.allSettled([
         listen(),
-        catchUp(ctx, stop.signal).catch(error => { attempt.abort(); throw error }),
+        catchUp(ctx, stop.signal).catch(error => {
+          attempt.abort()
+          throw error
+        }),
       ])
       attempt.abort()
       if (stop.signal.aborted) return
-      for (const result of results) if (result.status === "rejected") console.warn("[OmO] retrying preset cleanup", result.reason)
+      for (const result of results)
+        if (result.status === "rejected")
+          console.warn("[OmO] retrying preset cleanup", result.reason)
       pause = retryPause(pause, held)
-      await wait(pause, undefined, { signal: stop.signal }).catch(error => { if (!stop.signal.aborted) throw error })
+      await wait(pause, undefined, { signal: stop.signal }).catch(error => {
+        if (!stop.signal.aborted) throw error
+      })
     }
   }
   const done = run()
-  return async () => { stop.abort(); await done }
+  return async () => {
+    stop.abort()
+    await done
+  }
 }

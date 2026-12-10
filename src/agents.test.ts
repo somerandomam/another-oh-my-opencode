@@ -10,14 +10,20 @@ async function registeredLookerDescription(version: string): Promise<string | un
     app: { version },
     options: {},
     agent: {
-      transform: async (callback: (editor: Pick<AgentEditor, "get" | "update" | "default">) => void) => {
+      transform: async (
+        callback: (editor: Pick<AgentEditor, "get" | "update" | "default">) => void,
+      ) => {
         callback({
           get: () => undefined,
           update: (id, change) => {
             if (id !== "multimodal-looker") return
             const agent: NonNullable<ReturnType<AgentEditor["get"]>> = {
-              id: Agent.ID.make(id), name: Agent.Name.make(id), mode: "all", hidden: false,
-              request: { settings: {}, headers: {}, body: {} }, permissions: [],
+              id: Agent.ID.make(id),
+              name: Agent.Name.make(id),
+              mode: "all",
+              hidden: false,
+              request: { settings: {}, headers: {}, body: {} },
+              permissions: [],
             }
             change(agent)
             description = agent.description
@@ -39,7 +45,9 @@ async function registeredLookerDescription(version: string): Promise<string | un
 describe("readOnlyExtras", () => {
   test("#given the readOnlyTools option #when it mixes valid names with junk #then only distinct tool names remain", () => {
     // given
-    const options = { readOnlyTools: ["docs_search", " docs_search ", "codegraph_*", "*", "", 7, null] }
+    const options = {
+      readOnlyTools: ["docs_search", " docs_search ", "codegraph_*", "*", "", 7, null],
+    }
 
     // when
     const extras = readOnlyExtras(options)
@@ -52,7 +60,6 @@ describe("readOnlyExtras", () => {
     expect(readOnlyExtras({})).toEqual([])
     expect(readOnlyExtras({ readOnlyTools: "docs_search" })).toEqual([])
   })
-
 })
 
 describe("registerAgents", () => {

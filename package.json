@@ -19,6 +19,8 @@
     "clean": "rm -rf dist",
     "test": "bun test --timeout 20000",
     "typecheck": "tsc --noEmit",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
     "gate:v1-imports": "bash script/gate-v1-imports.sh",
     "gate:any": "bash script/gate-any.sh",
     "gate:deps": "bash script/gate-deps.sh"
@@ -41,6 +43,7 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.10",
     "@opencode/theme": "2.4.6",
     "@opentui/core": "0.9.13",
     "bun-types": "1.4.2",

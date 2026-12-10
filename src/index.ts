@@ -46,7 +46,15 @@ export const omoV2Plugin = Plugin.define({
       }
     }
     try {
-      for (const register of [registerToolsAndHooks, registerPlanWriter, registerAgents, registerMcp, registerSkills, registerPresets, registerPresetCleanup]) {
+      for (const register of [
+        registerToolsAndHooks,
+        registerPlanWriter,
+        registerAgents,
+        registerMcp,
+        registerSkills,
+        registerPresets,
+        registerPresetCleanup,
+      ]) {
         cleanups.push(await register(ctx))
       }
       const status = await ctx.rpc.register(bootstrapRpc, {

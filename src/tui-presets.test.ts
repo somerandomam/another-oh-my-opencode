@@ -7,7 +7,9 @@ describe("afterFailedChange", () => {
   })
 
   test("#given a request the server refused, failed or withdrew #when it is judged #then this client did not change the preset", () => {
-    expect(afterFailedChange({ outcome: { result: "refused", message: "no model" } })).toBe("unchanged")
+    expect(afterFailedChange({ outcome: { result: "refused", message: "no model" } })).toBe(
+      "unchanged",
+    )
     expect(afterFailedChange({ outcome: { result: "failed" } })).toBe("unchanged")
     // Asked about before it arrived: the server refuses it from then on.
     expect(afterFailedChange({ outcome: { result: "withdrawn" } })).toBe("unchanged")
@@ -50,24 +52,47 @@ describe("moved", () => {
 
 describe("presetPicker", () => {
   type Listener = (event: { details: { type: string; data: Record<string, unknown> } }) => void
-  function makeHarness(options: {
-    sessions?: Record<string, { id: string; parentID?: string; fork?: boolean; location?: { directory: string } }>
-    onRpc?: (method: string, input: { sessionID: string; name?: string; request?: string }) => Promise<unknown>
-    onDialog?: (options: { title: string; value: string }[]) => Promise<string | undefined>
-  } = {}) {
+  function makeHarness(
+    options: {
+      sessions?: Record<
+        string,
+        { id: string; parentID?: string; fork?: boolean; location?: { directory: string } }
+      >
+      onRpc?: (
+        method: string,
+        input: { sessionID: string; name?: string; request?: string },
+      ) => Promise<unknown>
+      onDialog?: (options: { title: string; value: string }[]) => Promise<string | undefined>
+    } = {},
+  ) {
     let listener: Listener | undefined
     const toasts: { message: string; variant: string }[] = []
     const rpcCalls: { method: string; sessionID: string }[] = []
     let dialogCalls = 0
     let mutations = 0
-    const store: { session: string; value?: unknown; error?: string; busy: boolean } = { session: "", busy: false }
+    const store: { session: string; value?: unknown; error?: string; busy: boolean } = {
+      session: "",
+      busy: false,
+    }
     const sessions = options.sessions ?? { s1: { id: "s1", location: { directory: "/proj" } } }
     const ctx = {
       storage: {
-        memory: () => [store, (fn: (draft: typeof store) => void) => { mutations++; fn(store) }] as const,
+        memory: () =>
+          [
+            store,
+            (fn: (draft: typeof store) => void) => {
+              mutations++
+              fn(store)
+            },
+          ] as const,
       },
       data: {
-        listen: (fn: Listener) => { listener = fn; return () => { listener = undefined } },
+        listen: (fn: Listener) => {
+          listener = fn
+          return () => {
+            listener = undefined
+          }
+        },
         session: {
           root: (id: string) => sessions[id]?.parentID ?? id,
           get: (id: string) => sessions[id],
@@ -83,11 +108,21 @@ describe("presetPicker", () => {
           },
         },
         rpc: {
-          call: async ({ method, input }: { method: string; input: { sessionID: string; name?: string; request?: string } }) => {
+          call: async ({
+            method,
+            input,
+          }: {
+            method: string
+            input: { sessionID: string; name?: string; request?: string }
+          }) => {
             rpcCalls.push({ method, sessionID: input.sessionID })
             const output = options.onRpc
               ? await options.onRpc(method, input)
-              : { names: ["fast", "deep"], selected: method === "apply" ? input.name ?? null : null, revision: 1 }
+              : {
+                  names: ["fast", "deep"],
+                  selected: method === "apply" ? (input.name ?? null) : null,
+                  revision: 1,
+                }
             return { output }
           },
         },
@@ -95,7 +130,11 @@ describe("presetPicker", () => {
       ui: {
         router: { current: () => ({ type: "session" as const, sessionID: "s1" }) },
         model: { current: () => undefined },
-        toast: { show: (toast: { message: string; variant: string }) => { toasts.push(toast) } },
+        toast: {
+          show: (toast: { message: string; variant: string }) => {
+            toasts.push(toast)
+          },
+        },
         dialog: {
           select: async ({ options: items }: { options: { title: string; value: string }[] }) => {
             dialogCalls++
@@ -107,8 +146,17 @@ describe("presetPicker", () => {
       keymap: { layer: () => {} },
     }
     const picker = presetPicker(ctx as unknown as Parameters<typeof presetPicker>[0])
-    const emitChanged = (data: Record<string, unknown>) => listener?.({ details: { type: "rpc.omo.presets.changed", data } })
-    return { picker, store, toasts, rpcCalls, emitChanged, getDialogCalls: () => dialogCalls, getMutations: () => mutations }
+    const emitChanged = (data: Record<string, unknown>) =>
+      listener?.({ details: { type: "rpc.omo.presets.changed", data } })
+    return {
+      picker,
+      store,
+      toasts,
+      rpcCalls,
+      emitChanged,
+      getDialogCalls: () => dialogCalls,
+      getMutations: () => mutations,
+    }
   }
 
   test("#given an earlier event superseded by a newer RPC state #when a stale apply response finishes #then the toast uses the newest state instead of the stale event", async () => {
@@ -138,7 +186,10 @@ describe("presetPicker", () => {
     // Event at rev 2 sets "deep", then a newer RPC state at rev 3 sets "fast" again before rev-2 apply resolves.
     h.emitChanged({ sessionID: "s1", selected: "deep", stamp: "st-2", revision: 2 })
     // Simulate a newer state arriving at rev 3 via a refreshed list triggered after a problem clear:
-    ;(h.store as { value?: { problem?: string } }).value = { ...(h.store.value as object), problem: "stale" }
+    ;(h.store as { value?: { problem?: string } }).value = {
+      ...(h.store.value as object),
+      problem: "stale",
+    }
     h.emitChanged({ sessionID: "s1", selected: "fast", stamp: "st-3", revision: 3 })
     await new Promise(resolve => setTimeout(resolve, 10))
     applyGate.resolve({ names: ["fast", "deep"], selected: "fast", stamp: "st-2", revision: 2 })
@@ -153,9 +204,16 @@ describe("presetPicker", () => {
     // given
     let fixed = false
     const h = makeHarness({
-      onRpc: async () => fixed
-        ? { names: ["fast"], selected: null, revision: 2 }
-        : { names: [], selected: "fast", problem: "omo-model-presets.json is not valid JSON", stamp: "s1", revision: 1 },
+      onRpc: async () =>
+        fixed
+          ? { names: ["fast"], selected: null, revision: 2 }
+          : {
+              names: [],
+              selected: "fast",
+              problem: "omo-model-presets.json is not valid JSON",
+              stamp: "s1",
+              revision: 1,
+            },
     })
     h.picker.select("s1")
     await new Promise(resolve => setTimeout(resolve, 10))
@@ -180,10 +238,11 @@ describe("presetPicker", () => {
         a: { id: "a", location: { directory: "/proj" } },
         b: { id: "b", location: { directory: "/proj" } },
       },
-      onDialog: ({ 0: first }) => h.store.session === "a" ? holdDialogA.promise : Promise.resolve(first?.value),
+      onDialog: ({ 0: first }) =>
+        h.store.session === "a" ? holdDialogA.promise : Promise.resolve(first?.value),
       onRpc: async (method, input) => ({
         names: ["fast"],
-        selected: method === "apply" ? input.name ?? null : null,
+        selected: method === "apply" ? (input.name ?? null) : null,
         revision: 1,
       }),
     })
@@ -209,7 +268,10 @@ describe("presetPicker", () => {
 
     await h.picker.open("b")
     // then: session "b" was not blocked and issued exactly one list RPC before apply
-    expect(h.rpcCalls.filter(c => c.sessionID === "b").map(c => c.method)).toEqual(["list", "apply"])
+    expect(h.rpcCalls.filter(c => c.sessionID === "b").map(c => c.method)).toEqual([
+      "list",
+      "apply",
+    ])
     expect(h.toasts.at(-1)).toEqual({ message: "Preset fast applied", variant: "success" })
 
     holdDialogA.resolve(undefined)
@@ -232,7 +294,9 @@ describe("presetPicker", () => {
     // then
     expect(h.getDialogCalls()).toBe(0)
     expect(h.rpcCalls).toHaveLength(0)
-    expect(h.toasts).toEqual([{ message: "Select a preset from the parent session", variant: "warning" }])
+    expect(h.toasts).toEqual([
+      { message: "Select a preset from the parent session", variant: "warning" },
+    ])
     h.picker.dispose()
   })
 
@@ -242,7 +306,10 @@ describe("presetPicker", () => {
     let currentRoute = "a"
     let dialogCalls = 0
     const rpcCalls: { method: string; sessionID: string }[] = []
-    const store: { session: string; value?: unknown; error?: string; busy: boolean } = { session: "", busy: false }
+    const store: { session: string; value?: unknown; error?: string; busy: boolean } = {
+      session: "",
+      busy: false,
+    }
     const sessions: Record<string, { id: string; location: { directory: string } }> = {
       a: { id: "a", location: { directory: "/proj" } },
       b: { id: "b", location: { directory: "/proj" } },
@@ -251,16 +318,33 @@ describe("presetPicker", () => {
       storage: { memory: () => [store, (fn: (draft: typeof store) => void) => fn(store)] as const },
       data: {
         listen: () => () => {},
-        session: { root: (id: string) => id, get: (id: string) => sessions[id], sync: async () => {} },
+        session: {
+          root: (id: string) => id,
+          get: (id: string) => sessions[id],
+          sync: async () => {},
+        },
       },
       client: {
         session: {
-          get: ({ sessionID }: { sessionID: string }) => sessionID === "a" ? getAGate.promise : Promise.resolve(sessions[sessionID]),
+          get: ({ sessionID }: { sessionID: string }) =>
+            sessionID === "a" ? getAGate.promise : Promise.resolve(sessions[sessionID]),
         },
         rpc: {
-          call: async ({ method, input }: { method: string; input: { sessionID: string; name?: string } }) => {
+          call: async ({
+            method,
+            input,
+          }: {
+            method: string
+            input: { sessionID: string; name?: string }
+          }) => {
             rpcCalls.push({ method, sessionID: input.sessionID })
-            return { output: { names: ["fast"], selected: method === "apply" ? input.name ?? null : null, revision: 1 } }
+            return {
+              output: {
+                names: ["fast"],
+                selected: method === "apply" ? (input.name ?? null) : null,
+                revision: 1,
+              },
+            }
           },
         },
       },
@@ -268,7 +352,12 @@ describe("presetPicker", () => {
         router: { current: () => ({ type: "session" as const, sessionID: currentRoute }) },
         model: { current: () => undefined },
         toast: { show: () => {} },
-        dialog: { select: async ({ options: items }: { options: { value: string }[] }) => { dialogCalls++; return items[0]?.value } },
+        dialog: {
+          select: async ({ options: items }: { options: { value: string }[] }) => {
+            dialogCalls++
+            return items[0]?.value
+          },
+        },
         slot: () => () => {},
       },
       keymap: { layer: () => {} },
@@ -295,7 +384,13 @@ describe("presetPicker", () => {
     const h = makeHarness({
       onRpc: async () => {
         if (failList) throw new Error("temporary network failure")
-        return { names: [], selected: "fast", problem: "omo-model-presets.json is not valid JSON", stamp: "s1", revision: 1 }
+        return {
+          names: [],
+          selected: "fast",
+          problem: "omo-model-presets.json is not valid JSON",
+          stamp: "s1",
+          revision: 1,
+        }
       },
     })
     h.picker.select("s1")
@@ -321,10 +416,21 @@ describe("presetPicker", () => {
       onRpc: async () => {
         listCalls++
         if (listCalls === 1) {
-          return { names: [], selected: "fast", problem: "omo-model-presets.json is not valid JSON", stamp: "s1", revision: 1 }
+          return {
+            names: [],
+            selected: "fast",
+            problem: "omo-model-presets.json is not valid JSON",
+            stamp: "s1",
+            revision: 1,
+          }
         }
         if (listCalls === 2) return delayedRev2.promise
-        return { names: [], selected: null, problem: "omo-model-presets.json is not valid JSON", revision: 3 }
+        return {
+          names: [],
+          selected: null,
+          problem: "omo-model-presets.json is not valid JSON",
+          revision: 3,
+        }
       },
     })
     h.picker.select("s1")

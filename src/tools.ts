@@ -11,7 +11,7 @@ export async function registerToolsAndHooks(ctx: Context): Promise<() => Promise
       methods: { list: { input: z.object({}), output: z.object({ tools: z.array(z.string()) }) } },
       events: {},
     },
-    { list: async () => ({ tools: (await ctx.tool.list()).map((tool) => tool.id) }) },
+    { list: async () => ({ tools: (await ctx.tool.list()).map(tool => tool.id) }) },
   )
   return () => registration.dispose()
 }

@@ -2,7 +2,18 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test"
 import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { defaultAgent, parsePresetConfig, PresetRejection, presetSwitch, readApplied, readPresetConfig, sameApplied, sameModel, registerPresets, selectable } from "./presets"
+import {
+  defaultAgent,
+  parsePresetConfig,
+  PresetRejection,
+  presetSwitch,
+  readApplied,
+  readPresetConfig,
+  sameApplied,
+  sameModel,
+  registerPresets,
+  selectable,
+} from "./presets"
 import type { Applied, ModelRef } from "./presets"
 import { registerPresetCleanup } from "./preset-cleanup"
 import { presetRequestID } from "./preset-request-id"
@@ -15,22 +26,34 @@ const models = { sisyphus: claude, oracle: gpt }
 describe("parsePresetConfig", () => {
   test("#given a presets file #when model strings carry a variant and a nested id #then they become model refs", () => {
     // given
-    const source = JSON.stringify({ sourcePreset: "ignored", agentsByPreset: { fast: {
-      sisyphus: { model: "openai/gpt#high" }, oracle: { model: "openrouter/anthropic/claude" },
-    } } })
+    const source = JSON.stringify({
+      sourcePreset: "ignored",
+      agentsByPreset: {
+        fast: {
+          sisyphus: { model: "openai/gpt#high" },
+          oracle: { model: "openrouter/anthropic/claude" },
+        },
+      },
+    })
 
     // when
     const presets = parsePresetConfig(source)
 
     // then
-    expect(presets).toEqual({ fast: {
-      sisyphus: { providerID: "openai", id: "gpt", variant: "high" },
-      oracle: { providerID: "openrouter", id: "anthropic/claude" },
-    } })
+    expect(presets).toEqual({
+      fast: {
+        sisyphus: { providerID: "openai", id: "gpt", variant: "high" },
+        oracle: { providerID: "openrouter", id: "anthropic/claude" },
+      },
+    })
   })
 
   test("#given broken input #when it is parsed #then the user gets a rejection, not an internal failure", () => {
-    for (const source of ["{", JSON.stringify({ presets: {} }), JSON.stringify({ agentsByPreset: { fast: { sisyphus: { model: "no-provider" } } } })]) {
+    for (const source of [
+      "{",
+      JSON.stringify({ presets: {} }),
+      JSON.stringify({ agentsByPreset: { fast: { sisyphus: { model: "no-provider" } } } }),
+    ]) {
       // when
       const parse = () => parsePresetConfig(source)
 
@@ -56,9 +79,18 @@ describe("sameModel", () => {
 })
 
 describe("presetSwitch", () => {
-  const record = (roles: Applied["roles"], last: Applied["last"]): Applied => ({ name: "fast", stamp: "s1", roles, ...(last ? { last } : {}) })
-  const decide = (agent: string | undefined, current: ModelRef | undefined, applied: Applied | undefined, stamp = "s1") =>
-    presetSwitch({ preset: "fast", stamp, agent, models, current, applied })
+  const record = (roles: Applied["roles"], last: Applied["last"]): Applied => ({
+    name: "fast",
+    stamp: "s1",
+    roles,
+    ...(last ? { last } : {}),
+  })
+  const decide = (
+    agent: string | undefined,
+    current: ModelRef | undefined,
+    applied: Applied | undefined,
+    stamp = "s1",
+  ) => presetSwitch({ preset: "fast", stamp, agent, models, current, applied })
 
   test("#given a session the preset has not touched #when its model differs #then the preset model is applied and recorded for the role", () => {
     // when
@@ -66,8 +98,14 @@ describe("presetSwitch", () => {
 
     // then
     expect(decision).toEqual({
-      model: claude, switch: true,
-      applied: { name: "fast", stamp: "s1", roles: { sisyphus: { preset: claude, model: claude } }, last: { agent: "sisyphus", model: claude } },
+      model: claude,
+      switch: true,
+      applied: {
+        name: "fast",
+        stamp: "s1",
+        roles: { sisyphus: { preset: claude, model: claude } },
+        last: { agent: "sisyphus", model: claude },
+      },
     })
   })
 
@@ -82,7 +120,10 @@ describe("presetSwitch", () => {
 
   test("#given the preset was applied for this role #when the user picks another model #then the choice is kept and remembered for the role", () => {
     // given
-    const applied = record({ sisyphus: { preset: claude, model: claude } }, { agent: "sisyphus", model: claude })
+    const applied = record(
+      { sisyphus: { preset: claude, model: claude } },
+      { agent: "sisyphus", model: claude },
+    )
 
     // when
     const decision = decide("sisyphus", gpt, applied)
@@ -95,7 +136,10 @@ describe("presetSwitch", () => {
 
   test("#given the preset was applied for one role #when the session switches to a role not seen yet #then that role's model is applied and the first role is remembered", () => {
     // given
-    const applied = record({ sisyphus: { preset: claude, model: other } }, { agent: "sisyphus", model: other })
+    const applied = record(
+      { sisyphus: { preset: claude, model: other } },
+      { agent: "sisyphus", model: other },
+    )
 
     // when
     const decision = decide("oracle", other, applied)
@@ -103,13 +147,19 @@ describe("presetSwitch", () => {
     // then
     expect(decision?.model).toEqual(gpt)
     expect(decision?.switch).toBe(true)
-    expect(decision?.applied.roles).toEqual({ sisyphus: { preset: claude, model: other }, oracle: { preset: gpt, model: gpt } })
+    expect(decision?.applied.roles).toEqual({
+      sisyphus: { preset: claude, model: other },
+      oracle: { preset: gpt, model: gpt },
+    })
     expect(decision?.applied.last).toEqual({ agent: "oracle", model: gpt })
   })
 
   test("#given a hand-picked model for a role #when the session returns to it and the client already selected that model #then the preset is not applied again", () => {
     // given
-    const applied = record({ sisyphus: { preset: claude, model: other }, oracle: { preset: gpt, model: gpt } }, { agent: "oracle", model: gpt })
+    const applied = record(
+      { sisyphus: { preset: claude, model: other }, oracle: { preset: gpt, model: gpt } },
+      { agent: "oracle", model: gpt },
+    )
 
     // when
     const decision = decide("sisyphus", other, applied)
@@ -121,8 +171,14 @@ describe("presetSwitch", () => {
 
   test("#given a client that keeps no model per role #when the session returns to a role with the other role's model #then the role gets back the model it last ran with", () => {
     // given
-    const handPicked = record({ sisyphus: { preset: claude, model: other }, oracle: { preset: gpt, model: gpt } }, { agent: "oracle", model: gpt })
-    const untouched = record({ sisyphus: { preset: claude, model: claude }, oracle: { preset: gpt, model: gpt } }, { agent: "oracle", model: gpt })
+    const handPicked = record(
+      { sisyphus: { preset: claude, model: other }, oracle: { preset: gpt, model: gpt } },
+      { agent: "oracle", model: gpt },
+    )
+    const untouched = record(
+      { sisyphus: { preset: claude, model: claude }, oracle: { preset: gpt, model: gpt } },
+      { agent: "oracle", model: gpt },
+    )
 
     // when
     const kept = decide("sisyphus", gpt, handPicked)
@@ -135,7 +191,10 @@ describe("presetSwitch", () => {
 
   test("#given a model chosen for the returning role that differs from the other role's #when the session prompts #then it is kept", () => {
     // given
-    const applied = record({ sisyphus: { preset: claude, model: claude }, oracle: { preset: gpt, model: gpt } }, { agent: "oracle", model: gpt })
+    const applied = record(
+      { sisyphus: { preset: claude, model: claude }, oracle: { preset: gpt, model: gpt } },
+      { agent: "oracle", model: gpt },
+    )
 
     // when
     const decision = decide("sisyphus", other, applied)
@@ -146,8 +205,14 @@ describe("presetSwitch", () => {
 
   test("#given a client that announced its own model for a new role after a model with a variant #when the preset replaces it #then that model is announced again with its default variant", () => {
     // given
-    const afterVariant = record({ sisyphus: { preset: claude, model: claude } }, { agent: "sisyphus", model: claude })
-    const afterPlain = record({ sisyphus: { preset: claude, model: other } }, { agent: "sisyphus", model: other })
+    const afterVariant = record(
+      { sisyphus: { preset: claude, model: claude } },
+      { agent: "sisyphus", model: claude },
+    )
+    const afterPlain = record(
+      { sisyphus: { preset: claude, model: other } },
+      { agent: "sisyphus", model: other },
+    )
 
     // when
     const merged = decide("oracle", other, afterVariant)
@@ -164,11 +229,28 @@ describe("presetSwitch", () => {
 
   test("#given another preset or a remapped model #when the session prompts #then the preset is applied again", () => {
     // given
-    const applied = record({ sisyphus: { preset: claude, model: claude } }, { agent: "sisyphus", model: claude })
+    const applied = record(
+      { sisyphus: { preset: claude, model: claude } },
+      { agent: "sisyphus", model: claude },
+    )
 
     // when
-    const renamed = presetSwitch({ preset: "slow", stamp: "s1", agent: "sisyphus", models, current: gpt, applied })
-    const remapped = presetSwitch({ preset: "fast", stamp: "s1", agent: "sisyphus", models: { sisyphus: gpt }, current: claude, applied })
+    const renamed = presetSwitch({
+      preset: "slow",
+      stamp: "s1",
+      agent: "sisyphus",
+      models,
+      current: gpt,
+      applied,
+    })
+    const remapped = presetSwitch({
+      preset: "fast",
+      stamp: "s1",
+      agent: "sisyphus",
+      models: { sisyphus: gpt },
+      current: claude,
+      applied,
+    })
 
     // then
     expect(renamed).toMatchObject({ model: claude, switch: true })
@@ -178,14 +260,22 @@ describe("presetSwitch", () => {
 
   test("#given hand-picked models after a preset #when the same preset is selected again #then every role starts over with the preset model", () => {
     // given
-    const applied = record({ sisyphus: { preset: claude, model: other }, oracle: { preset: gpt, model: other } }, { agent: "sisyphus", model: other })
+    const applied = record(
+      { sisyphus: { preset: claude, model: other }, oracle: { preset: gpt, model: other } },
+      { agent: "sisyphus", model: other },
+    )
 
     // when
     const reselected = decide("sisyphus", other, applied, "s2")
 
     // then
     expect(reselected).toMatchObject({ model: claude, switch: true })
-    expect(reselected?.applied).toEqual({ name: "fast", stamp: "s2", roles: { sisyphus: { preset: claude, model: claude } }, last: { agent: "sisyphus", model: claude } })
+    expect(reselected?.applied).toEqual({
+      name: "fast",
+      stamp: "s2",
+      roles: { sisyphus: { preset: claude, model: claude } },
+      last: { agent: "sisyphus", model: claude },
+    })
   })
 
   test("#given a record stored before roles were tracked #when the session prompts #then a hand-picked model is still kept", () => {
@@ -195,7 +285,14 @@ describe("presetSwitch", () => {
 
     // when
     const afterStamped = decide("sisyphus", gpt, stamped)
-    const afterUnstamped = presetSwitch({ preset: "fast", stamp: undefined, agent: "sisyphus", models, current: gpt, applied: unstamped })
+    const afterUnstamped = presetSwitch({
+      preset: "fast",
+      stamp: undefined,
+      agent: "sisyphus",
+      models,
+      current: gpt,
+      applied: unstamped,
+    })
 
     // then
     expect(afterStamped).toMatchObject({ model: gpt, switch: false })
@@ -205,7 +302,10 @@ describe("presetSwitch", () => {
 
   test("#given a role the preset does not map #when the session prompts #then its model is left alone and the visit is recorded", () => {
     // given
-    const before = record({ sisyphus: { preset: claude, model: claude } }, { agent: "sisyphus", model: claude })
+    const before = record(
+      { sisyphus: { preset: claude, model: claude } },
+      { agent: "sisyphus", model: claude },
+    )
 
     // when
     const decision = decide("atlas", gpt, before)
@@ -219,7 +319,11 @@ describe("presetSwitch", () => {
 
   test("#given a hand-picked model for a mapped role #when the session visits an unmapped role with another model and returns #then the mapped role gets its pick back", () => {
     // given
-    const picked = decide("sisyphus", other, record({ sisyphus: { preset: claude, model: claude } }, { agent: "sisyphus", model: claude }))
+    const picked = decide(
+      "sisyphus",
+      other,
+      record({ sisyphus: { preset: claude, model: claude } }, { agent: "sisyphus", model: claude }),
+    )
     const visit = decide("atlas", gpt, picked?.applied)
 
     // when
@@ -233,7 +337,11 @@ describe("presetSwitch", () => {
 
   test("#given a mapped role on its preset model #when the session visits an unmapped role with another model and returns #then the preset model is restored", () => {
     // given
-    const visit = decide("atlas", gpt, record({ sisyphus: { preset: claude, model: claude } }, { agent: "sisyphus", model: claude }))
+    const visit = decide(
+      "atlas",
+      gpt,
+      record({ sisyphus: { preset: claude, model: claude } }, { agent: "sisyphus", model: claude }),
+    )
 
     // when
     const back = decide("sisyphus", gpt, visit?.applied)
@@ -251,14 +359,23 @@ describe("presetSwitch", () => {
 describe("defaultAgent", () => {
   test("#given the host's agent list #when the session names no agent #then the first entry is the agent the host runs", () => {
     // given
-    const listed = [{ id: "sisyphus", mode: "primary", hidden: false }, { id: "build", mode: "primary", hidden: false }, { id: "oracle", mode: "subagent", hidden: false }]
+    const listed = [
+      { id: "sisyphus", mode: "primary", hidden: false },
+      { id: "build", mode: "primary", hidden: false },
+      { id: "oracle", mode: "subagent", hidden: false },
+    ]
 
     // then
     expect(defaultAgent(listed)).toBe("sisyphus")
   })
 
   test("#given a list the host did not head with a default #when the session names no agent #then there is no agent to apply a preset for", () => {
-    expect(defaultAgent([{ id: "oracle", mode: "subagent", hidden: false }, { id: "sisyphus", mode: "primary", hidden: false }])).toBeUndefined()
+    expect(
+      defaultAgent([
+        { id: "oracle", mode: "subagent", hidden: false },
+        { id: "sisyphus", mode: "primary", hidden: false },
+      ]),
+    ).toBeUndefined()
     expect(defaultAgent([{ id: "summary", mode: "primary", hidden: true }])).toBeUndefined()
     expect(defaultAgent([])).toBeUndefined()
   })
@@ -266,8 +383,14 @@ describe("defaultAgent", () => {
 
 describe("readPresetConfig", () => {
   const folders: string[] = []
-  const folder = async () => { const created = await mkdtemp(join(tmpdir(), "omo-presets-")); folders.push(created); return created }
-  afterEach(async () => { for (const created of folders.splice(0)) await rm(created, { recursive: true, force: true }) })
+  const folder = async () => {
+    const created = await mkdtemp(join(tmpdir(), "omo-presets-"))
+    folders.push(created)
+    return created
+  }
+  afterEach(async () => {
+    for (const created of folders.splice(0)) await rm(created, { recursive: true, force: true })
+  })
 
   test("#given no presets file #when it is read #then there are no presets", async () => {
     expect(await readPresetConfig(join(await folder(), "omo-model-presets.json"))).toEqual({})
@@ -276,10 +399,15 @@ describe("readPresetConfig", () => {
   test("#given a presets file #when it is read #then its presets are returned", async () => {
     // given
     const path = join(await folder(), "omo-model-presets.json")
-    await writeFile(path, JSON.stringify({ agentsByPreset: { fast: { sisyphus: { model: "openai/gpt#high" } } } }))
+    await writeFile(
+      path,
+      JSON.stringify({ agentsByPreset: { fast: { sisyphus: { model: "openai/gpt#high" } } } }),
+    )
 
     // then
-    expect(await readPresetConfig(path)).toEqual({ fast: { sisyphus: { providerID: "openai", id: "gpt", variant: "high" } } })
+    expect(await readPresetConfig(path)).toEqual({
+      fast: { sisyphus: { providerID: "openai", id: "gpt", variant: "high" } },
+    })
   })
 
   test("#given something at the path that cannot be read as a file #when it is read #then the user gets a rejection, not an internal failure", async () => {
@@ -292,37 +420,65 @@ describe("readPresetConfig", () => {
   })
 
   // Read permission is not enforced for a superuser, and Windows has no such mode bit.
-  test.skipIf(process.platform === "win32" || process.getuid?.() === 0)("#given a presets file without read permission #when it is read #then the user gets a rejection, not an internal failure", async () => {
-    // given
-    const path = join(await folder(), "omo-model-presets.json")
-    await writeFile(path, "{}")
-    await chmod(path, 0o000)
+  test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "#given a presets file without read permission #when it is read #then the user gets a rejection, not an internal failure",
+    async () => {
+      // given
+      const path = join(await folder(), "omo-model-presets.json")
+      await writeFile(path, "{}")
+      await chmod(path, 0o000)
 
-    // then
-    await expect(readPresetConfig(path)).rejects.toBeInstanceOf(PresetRejection)
-  })
+      // then
+      await expect(readPresetConfig(path)).rejects.toBeInstanceOf(PresetRejection)
+    },
+  )
 })
 
 describe("sameApplied", () => {
   test("#given a stored record #when the next record differs only by the host's default variant #then it is not written again", () => {
     // given
-    const stored: Applied = { name: "fast", stamp: "s1", roles: { sisyphus: { preset: claude, model: gpt } }, last: { agent: "sisyphus", model: gpt } }
-    const next: Applied = { name: "fast", stamp: "s1", roles: { sisyphus: { preset: claude, model: { ...gpt, variant: "default" } } }, last: { agent: "sisyphus", model: { ...gpt, variant: "default" } } }
+    const stored: Applied = {
+      name: "fast",
+      stamp: "s1",
+      roles: { sisyphus: { preset: claude, model: gpt } },
+      last: { agent: "sisyphus", model: gpt },
+    }
+    const next: Applied = {
+      name: "fast",
+      stamp: "s1",
+      roles: { sisyphus: { preset: claude, model: { ...gpt, variant: "default" } } },
+      last: { agent: "sisyphus", model: { ...gpt, variant: "default" } },
+    }
 
     // then
     expect(sameApplied(stored, next)).toBe(true)
     expect(sameApplied(stored, { ...next, last: { agent: "oracle", model: gpt } })).toBe(false)
-    expect(sameApplied(stored, { ...next, roles: { ...next.roles, oracle: { preset: gpt, model: gpt } } })).toBe(false)
+    expect(
+      sameApplied(stored, {
+        ...next,
+        roles: { ...next.roles, oracle: { preset: gpt, model: gpt } },
+      }),
+    ).toBe(false)
     expect(sameApplied(undefined, next)).toBe(false)
   })
 })
 
 describe("preset request receipts", () => {
   type Method = "apply" | "clear" | "outcome" | "list"
-  type State = { selected: string | null; revision?: number; stamp?: string; outcome?: { result: string; message?: string } }
-  type Handler = (input: { sessionID: string; name: string; request?: string }, call: { error: (code: string, message: string) => never }) => Promise<State>
+  type State = {
+    selected: string | null
+    revision?: number
+    stamp?: string
+    outcome?: { result: string; message?: string }
+  }
+  type Handler = (
+    input: { sessionID: string; name: string; request?: string },
+    call: { error: (code: string, message: string) => never },
+  ) => Promise<State>
   const folders: string[] = []
-  afterEach(async () => { for (const folder of folders.splice(0)) await rm(folder, { recursive: true, force: true }) })
+  afterEach(async () => {
+    for (const folder of folders.splice(0)) await rm(folder, { recursive: true, force: true })
+  })
 
   type ServerOptions = {
     listError?: Error
@@ -338,7 +494,10 @@ describe("preset request receipts", () => {
   async function server(data = new Map<string, unknown>(), options: ServerOptions = {}) {
     const folder = await mkdtemp(join(tmpdir(), "omo-receipts-"))
     folders.push(folder)
-    await writeFile(join(folder, "omo-model-presets.json"), JSON.stringify({ agentsByPreset: { fast: { oracle: { model: "openai/gpt" } } } }))
+    await writeFile(
+      join(folder, "omo-model-presets.json"),
+      JSON.stringify({ agentsByPreset: { fast: { oracle: { model: "openai/gpt" } } } }),
+    )
     let methods: Record<Method, Handler>
     let onPrompt: ((input: { sessionID: string }) => Promise<void>) | undefined
     const locations: { domain: string; directory?: string }[] = []
@@ -351,9 +510,21 @@ describe("preset request receipts", () => {
         await options.onStorageSet?.(key, value)
         data.set(key, value)
       },
-      remove: async (key: string) => { data.delete(key) },
-      scan: async ({ prefix, after, limit = 100 }: { prefix: string; after?: string; limit?: number }) => {
-        const page = [...data.keys()].filter(key => key.startsWith(prefix) && (!after || key > after)).sort()
+      remove: async (key: string) => {
+        data.delete(key)
+      },
+      scan: async ({
+        prefix,
+        after,
+        limit = 100,
+      }: {
+        prefix: string
+        after?: string
+        limit?: number
+      }) => {
+        const page = [...data.keys()]
+          .filter(key => key.startsWith(prefix) && (!after || key > after))
+          .sort()
         const entries = page.slice(0, limit).map(key => ({ key, value: data.get(key) }))
         return { entries, next: page.length > limit ? entries.at(-1)?.key : undefined }
       },
@@ -363,7 +534,12 @@ describe("preset request receipts", () => {
     const ctx = {
       ...(options.pluginLocation ? { location: { directory: options.pluginLocation } } : {}),
       storage,
-      rpc: { register: async (_schema: unknown, handlers: typeof methods) => { methods = handlers; return { ...disposable, events: { emit: async () => {} } } } },
+      rpc: {
+        register: async (_schema: unknown, handlers: typeof methods) => {
+          methods = handlers
+          return { ...disposable, events: { emit: async () => {} } }
+        },
+      },
       agent: {
         list: async (input?: { location?: { directory: string } }) => {
           locations.push({ domain: "agent.list", directory: input?.location?.directory })
@@ -377,12 +553,17 @@ describe("preset request receipts", () => {
             id: sessionID,
             ...(sessionID.startsWith("child-") ? { parentID: "one" } : {}),
             ...(options.agentless ? {} : { agent: "oracle" }),
-            ...(options.sessionLocation ? { location: { directory: options.sessionLocation } } : {}),
+            ...(options.sessionLocation
+              ? { location: { directory: options.sessionLocation } }
+              : {}),
             model: nativeModel,
           }
         },
         context: async () => [],
-        hook: async (_name: string, fn: (input: { sessionID: string }) => Promise<void>) => { onPrompt = fn; return disposable },
+        hook: async (_name: string, fn: (input: { sessionID: string }) => Promise<void>) => {
+          onPrompt = fn
+          return disposable
+        },
         switchModel: async ({ model }: { model: ModelRef }) => {
           if (options.switchMutatesBeforeError) nativeModel = model
           if (options.switchModel) return options.switchModel(model)
@@ -393,7 +574,12 @@ describe("preset request receipts", () => {
         list: async (input?: { location?: { directory: string } }) => {
           locations.push({ domain: "model.list", directory: input?.location?.directory })
           if (options.listError) throw options.listError
-          return { data: [{ ...gpt, enabled: true, variants: [] }, { ...other, enabled: true, variants: [] }] }
+          return {
+            data: [
+              { ...gpt, enabled: true, variants: [] },
+              { ...other, enabled: true, variants: [] },
+            ],
+          }
         },
         default: async (input?: { location?: { directory: string } }) => {
           locations.push({ domain: "model.default", directory: input?.location?.directory })
@@ -414,14 +600,34 @@ describe("preset request receipts", () => {
     }
     let dispose = await start()
     const call = (method: Method, request?: string, sessionID = "one", name = "fast") =>
-      methods[method]({ sessionID, name, request }, { error: (_code, message) => { throw new PresetRejection(message) } })
-    const prompt = async (sessionID = "one") => { await onPrompt?.({ sessionID }) }
-    return { data, storage, call, prompt, locations, restart: async () => { await dispose(); dispose = await start() } }
+      methods[method](
+        { sessionID, name, request },
+        {
+          error: (_code, message) => {
+            throw new PresetRejection(message)
+          },
+        },
+      )
+    const prompt = async (sessionID = "one") => {
+      await onPrompt?.({ sessionID })
+    }
+    return {
+      data,
+      storage,
+      call,
+      prompt,
+      locations,
+      restart: async () => {
+        await dispose()
+        dispose = await start()
+      },
+    }
   }
 
   test("withdrawals still block a late apply and clear after twelve other operations and a restart", async () => {
     const { call, restart } = await server()
-    for (const id of ["late-apply", "late-clear"]) expect((await call("outcome", id)).outcome?.result).toBe("withdrawn")
+    for (const id of ["late-apply", "late-clear"])
+      expect((await call("outcome", id)).outcome?.result).toBe("withdrawn")
     for (let n = 0; n < 12; n++) await call("apply", "other" + n)
     const held = await call("list")
     await restart()
@@ -440,8 +646,12 @@ describe("preset request receipts", () => {
     for (let n = 0; n < 12; n++) await call("apply", "new" + n)
     await restart()
     const held = await call("list")
-    for (const id of ["original", "cleared"]) expect((await call("outcome", id)).outcome?.result).toBe("done")
-    expect((await call("outcome", "bad")).outcome).toEqual({ result: "refused", message: "Unknown preset: missing" })
+    for (const id of ["original", "cleared"])
+      expect((await call("outcome", id)).outcome?.result).toBe("done")
+    expect((await call("outcome", "bad")).outcome).toEqual({
+      result: "refused",
+      message: "Unknown preset: missing",
+    })
     await call("clear", "cleared")
     await call("apply", "original")
     await expect(call("apply", "bad")).rejects.toThrow("Unknown preset: missing")
@@ -450,7 +660,9 @@ describe("preset request receipts", () => {
   test("a failed claim prevents the change; a failed final write leaves the result unknown without allowing replay", async () => {
     const { call, storage, restart } = await server()
     const set = storage.set
-    storage.set = async () => { throw new Error("offline") }
+    storage.set = async () => {
+      throw new Error("offline")
+    }
     await expect(call("apply", "unclaimed")).rejects.toThrow("offline")
     expect((await call("list")).selected).toBeNull()
     expect((await call("outcome", "unclaimed")).outcome).toBeUndefined()
@@ -520,14 +732,27 @@ describe("preset request receipts", () => {
     const beforeDelete = data.size
     const consumed = Promise.withResolvers<void>()
     const cleanup = registerPresetCleanup({
-      session: { async get({ sessionID }: { sessionID: string }) { return { id: sessionID } } },
-      event: { async *subscribe() {
-        yield { type: "session.deleted", data: { sessionID: "one" } }
-        consumed.resolve()
-      } },
-      storage: { ...storage, async scan({ prefix }: { prefix: string }) {
-        return { entries: [...data.keys()].filter(key => key.startsWith(prefix)).map(key => ({ key, value: data.get(key) })) }
-      } },
+      session: {
+        async get({ sessionID }: { sessionID: string }) {
+          return { id: sessionID }
+        },
+      },
+      event: {
+        async *subscribe() {
+          yield { type: "session.deleted", data: { sessionID: "one" } }
+          consumed.resolve()
+        },
+      },
+      storage: {
+        ...storage,
+        async scan({ prefix }: { prefix: string }) {
+          return {
+            entries: [...data.keys()]
+              .filter(key => key.startsWith(prefix))
+              .map(key => ({ key, value: data.get(key) })),
+          }
+        },
+      },
     } as unknown as Parameters<typeof registerPresetCleanup>[0])
     await consumed.promise
     await cleanup()
@@ -564,16 +789,24 @@ describe("preset request receipts", () => {
     expect((await preflight.call("outcome", "preflight")).outcome?.result).toBe("failed")
     expect(preflight.data.has("preset:one")).toBe(false)
 
-    const rolledBack = await server(new Map(), { switchModel: async () => { throw new Error("switch refused") } })
+    const rolledBack = await server(new Map(), {
+      switchModel: async () => {
+        throw new Error("switch refused")
+      },
+    })
     await expect(rolledBack.call("apply", "rollback")).rejects.toThrow("switch refused")
     expect((await rolledBack.call("outcome", "rollback")).outcome?.result).toBe("failed")
     expect(rolledBack.data.has("preset:one")).toBe(false)
 
     const ambiguous = await server(new Map(), {
       switchMutatesBeforeError: true,
-      switchModel: async () => { throw new Error("switch acknowledgement lost") },
+      switchModel: async () => {
+        throw new Error("switch acknowledgement lost")
+      },
     })
-    await expect(ambiguous.call("apply", "ambiguous")).rejects.toThrow("switch acknowledgement lost")
+    await expect(ambiguous.call("apply", "ambiguous")).rejects.toThrow(
+      "switch acknowledgement lost",
+    )
     expect((await ambiguous.call("outcome", "ambiguous")).outcome).toBeUndefined()
   })
 
@@ -581,14 +814,19 @@ describe("preset request receipts", () => {
     const before = await server()
     await before.call("apply", "before-clear")
     const originalRemove = before.storage.remove
-    before.storage.remove = async (key: string) => { throw new Error("remove refused") }
+    before.storage.remove = async (key: string) => {
+      throw new Error("remove refused")
+    }
     await expect(before.call("clear", "clear-before")).rejects.toThrow("remove refused")
     expect((await before.call("outcome", "clear-before")).outcome?.result).toBe("failed")
     before.storage.remove = originalRemove
 
     const after = await server()
     await after.call("apply", "after-clear")
-    after.storage.remove = async (key: string) => { after.data.delete(key); throw new Error("remove acknowledgement lost") }
+    after.storage.remove = async (key: string) => {
+      after.data.delete(key)
+      throw new Error("remove acknowledgement lost")
+    }
     await expect(after.call("clear", "clear-after")).rejects.toThrow("remove acknowledgement lost")
     expect((await after.call("outcome", "clear-after")).outcome).toBeUndefined()
   })
@@ -596,7 +834,8 @@ describe("preset request receipts", () => {
   test("known legacy outcomes stay authoritative, while a possibly evicted request cannot be declared withdrawn", async () => {
     const { call, data } = await server()
     data.set("preset-requests:one", [
-      { id: "old-done", result: "done" }, { id: "old-stop", result: "withdrawn" },
+      { id: "old-done", result: "done" },
+      { id: "old-stop", result: "withdrawn" },
       ...Array.from({ length: 6 }, (_, i) => ({ id: "old" + i, result: "failed" })),
     ])
     const held = await call("apply")
@@ -685,12 +924,20 @@ describe("preset request receipts", () => {
 
     const delivered = Promise.withResolvers<void>()
     const stopCleanup = registerPresetCleanup({
-      session: { async get({ sessionID }: { sessionID: string }) { return { id: sessionID } } },
-      event: { async *subscribe({ signal }: { signal: AbortSignal }) {
-        yield { type: "session.deleted" as const, data: { sessionID: "child-race" } }
-        delivered.resolve()
-        await new Promise<void>(resolve => signal.addEventListener("abort", () => resolve(), { once: true }))
-      } },
+      session: {
+        async get({ sessionID }: { sessionID: string }) {
+          return { id: sessionID }
+        },
+      },
+      event: {
+        async *subscribe({ signal }: { signal: AbortSignal }) {
+          yield { type: "session.deleted" as const, data: { sessionID: "child-race" } }
+          delivered.resolve()
+          await new Promise<void>(resolve =>
+            signal.addEventListener("abort", () => resolve(), { once: true }),
+          )
+        },
+      },
       storage,
     } as unknown as Parameters<typeof registerPresetCleanup>[0])
 
@@ -734,9 +981,34 @@ describe("preset request receipts", () => {
     // given: pre-populate storage with both HEAD (root without index) and pre-HEAD (no root, no index) child records
     const legacy = new Map<string, unknown>([
       ["preset:one", { name: "fast", models: { oracle: gpt }, stamp: "s1" }],
-      ["preset-applied:one", { name: "fast", stamp: "s1", roles: { oracle: { preset: gpt, model: gpt } }, last: { agent: "oracle", model: gpt } }],
-      ["preset-applied:child-head", { name: "fast", stamp: "s1", root: "one", roles: { oracle: { preset: gpt, model: gpt } }, last: { agent: "oracle", model: gpt } }],
-      ["preset-applied:child-pre-head", { name: "fast", stamp: "s1", roles: { oracle: { preset: gpt, model: gpt } }, last: { agent: "oracle", model: gpt } }],
+      [
+        "preset-applied:one",
+        {
+          name: "fast",
+          stamp: "s1",
+          roles: { oracle: { preset: gpt, model: gpt } },
+          last: { agent: "oracle", model: gpt },
+        },
+      ],
+      [
+        "preset-applied:child-head",
+        {
+          name: "fast",
+          stamp: "s1",
+          root: "one",
+          roles: { oracle: { preset: gpt, model: gpt } },
+          last: { agent: "oracle", model: gpt },
+        },
+      ],
+      [
+        "preset-applied:child-pre-head",
+        {
+          name: "fast",
+          stamp: "s1",
+          roles: { oracle: { preset: gpt, model: gpt } },
+          last: { agent: "oracle", model: gpt },
+        },
+      ],
     ])
     const s = await server(legacy)
     expect(s.data.get('preset-applied-child:"one":"child-head"')).toBe(1)
@@ -769,7 +1041,15 @@ describe("preset request receipts", () => {
     const switched: ModelRef[] = []
     const initial = new Map<string, unknown>([
       ["preset:one", { name: "fast", models: { oracle: gpt }, stamp: "s1" }],
-      ["preset-applied:one", { name: "fast", stamp: "s1", roles: { oracle: { preset: gpt, model: other } }, last: { agent: "oracle", model: other } }],
+      [
+        "preset-applied:one",
+        {
+          name: "fast",
+          stamp: "s1",
+          roles: { oracle: { preset: gpt, model: other } },
+          last: { agent: "oracle", model: other },
+        },
+      ],
     ])
     try {
       const s = await server(initial, {
@@ -779,7 +1059,9 @@ describe("preset request receipts", () => {
             throw { _tag: "Session.NotFoundError", sessionID: "different-session" }
           }
         },
-        switchModel: async model => { switched.push(model) },
+        switchModel: async model => {
+          switched.push(model)
+        },
       })
 
       // when
@@ -799,20 +1081,46 @@ describe("preset request receipts", () => {
     let failIndexWrite = true
     const initial = new Map<string, unknown>([
       ["preset:one", { name: "fast", models: { oracle: gpt }, stamp: "s1" }],
-      ["preset-applied:one", { name: "fast", stamp: "s1", roles: { oracle: { preset: gpt, model: gpt } }, last: { agent: "oracle", model: gpt } }],
-      ["preset-applied:child-1", { name: "fast", stamp: "s1", root: "one", roles: { oracle: { preset: gpt, model: gpt } }, last: { agent: "oracle", model: gpt } }],
+      [
+        "preset-applied:one",
+        {
+          name: "fast",
+          stamp: "s1",
+          roles: { oracle: { preset: gpt, model: gpt } },
+          last: { agent: "oracle", model: gpt },
+        },
+      ],
+      [
+        "preset-applied:child-1",
+        {
+          name: "fast",
+          stamp: "s1",
+          root: "one",
+          roles: { oracle: { preset: gpt, model: gpt } },
+          last: { agent: "oracle", model: gpt },
+        },
+      ],
     ])
     try {
       const s = await server(initial, {
         onStorageSet: key => {
-          if (failIndexWrite && key.startsWith("preset-applied-child:")) throw new Error("index write failed")
+          if (failIndexWrite && key.startsWith("preset-applied-child:"))
+            throw new Error("index write failed")
         },
       })
       const stopCleanup = registerPresetCleanup({
-        session: { async get({ sessionID }: { sessionID: string }) { return { id: sessionID, ...(sessionID === "child-1" ? { parentID: "one" } : {}) } } },
-        event: { async *subscribe({ signal }: { signal: AbortSignal }) {
-          await new Promise<void>(resolve => signal.addEventListener("abort", () => resolve(), { once: true }))
-        } },
+        session: {
+          async get({ sessionID }: { sessionID: string }) {
+            return { id: sessionID, ...(sessionID === "child-1" ? { parentID: "one" } : {}) }
+          },
+        },
+        event: {
+          async *subscribe({ signal }: { signal: AbortSignal }) {
+            await new Promise<void>(resolve =>
+              signal.addEventListener("abort", () => resolve(), { once: true }),
+            )
+          },
+        },
         storage: s.storage,
       } as unknown as Parameters<typeof registerPresetCleanup>[0])
       await new Promise(resolve => setTimeout(resolve, 15))
@@ -845,16 +1153,29 @@ describe("preset request receipts", () => {
     let failMarkerRead = true
     const initial = new Map<string, unknown>([
       ["preset:a", { name: "fast", models: { oracle: gpt }, stamp: "sa" }],
-      ["preset-applied:a", { name: "fast", stamp: "sa", roles: { oracle: { preset: gpt, model: gpt } } }],
-      ["preset-applied:sub-a", { name: "fast", stamp: "sa", root: "a", roles: { oracle: { preset: gpt, model: gpt } } }],
+      [
+        "preset-applied:a",
+        { name: "fast", stamp: "sa", roles: { oracle: { preset: gpt, model: gpt } } },
+      ],
+      [
+        "preset-applied:sub-a",
+        { name: "fast", stamp: "sa", root: "a", roles: { oracle: { preset: gpt, model: gpt } } },
+      ],
       ["preset:b", { name: "fast", models: { oracle: gpt }, stamp: "sb" }],
-      ["preset-applied:b", { name: "fast", stamp: "sb", roles: { oracle: { preset: gpt, model: gpt } } }],
-      ["preset-applied:sub-b", { name: "fast", stamp: "sb", root: "b", roles: { oracle: { preset: gpt, model: gpt } } }],
+      [
+        "preset-applied:b",
+        { name: "fast", stamp: "sb", roles: { oracle: { preset: gpt, model: gpt } } },
+      ],
+      [
+        "preset-applied:sub-b",
+        { name: "fast", stamp: "sb", root: "b", roles: { oracle: { preset: gpt, model: gpt } } },
+      ],
     ])
     try {
       const s = await server(initial, {
         onStorageGet: async key => {
-          if (failMarkerRead && key === "preset-meta:child-applied-index-v1") throw new Error("transient read error")
+          if (failMarkerRead && key === "preset-meta:child-applied-index-v1")
+            throw new Error("transient read error")
           // Yield to interleave concurrent clear(A) and clear(B)
           await new Promise(resolve => setImmediate(resolve))
         },
@@ -864,7 +1185,9 @@ describe("preset request receipts", () => {
       // when
       const [clearedA, clearedB] = await Promise.race([
         Promise.all([s.call("clear", "clear-a", "a"), s.call("clear", "clear-b", "b")]),
-        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("concurrent clear deadlocked")), 1000)),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error("concurrent clear deadlocked")), 1000),
+        ),
       ])
       const [listA, listB, listC] = await Promise.all([
         s.call("list", undefined, "a"),

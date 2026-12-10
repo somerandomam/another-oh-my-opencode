@@ -12,7 +12,8 @@ export const PLANNING_WORKFLOW = source.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/
 export const planningSkill: Skill.Info = {
   id: Skill.ID.make("ulw-plan"),
   name: Skill.Name.make("ulw-plan"),
-  description: "Write one decision-complete work plan after explicit approval. Planning only; never implements.",
+  description:
+    "Write one decision-complete work plan after explicit approval. Planning only; never implements.",
   autoinvoke: false,
   path: Skill.Info.fields.path.make(fileURLToPath(url)),
   content: PLANNING_WORKFLOW,

@@ -1,5 +1,15 @@
 import { afterAll, describe, expect, test } from "bun:test"
-import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import {
+  existsSync,
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { writePlan } from "./host-prompt-plan-write"
@@ -17,7 +27,10 @@ const posix = process.platform !== "win32"
 const writers = [
   ...(posix ? [{ name: "system python", options: {} }] : []),
   { name: "portable", options: { python: null } },
-  { name: "portable after a missing interpreter", options: { python: join(base, "no-such-python") } },
+  {
+    name: "portable after a missing interpreter",
+    options: { python: join(base, "no-such-python") },
+  },
 ]
 
 for (const writer of writers) {
@@ -28,7 +41,11 @@ for (const writer of writers) {
 
       // when
       await writePlan(directory, { path: ".omo/plans/a.md", content: "# first" }, writer.options)
-      const path = await writePlan(directory, { path: ".omo/plans/a.md", content: "# second ✓" }, writer.options)
+      const path = await writePlan(
+        directory,
+        { path: ".omo/plans/a.md", content: "# second ✓" },
+        writer.options,
+      )
 
       // then
       expect(path).toBe(".omo/plans/a.md")
@@ -83,29 +100,41 @@ for (const writer of writers) {
       expect(readFileSync(victim, "utf8")).toBe("victim")
     })
 
-    test.skipIf(!posix)("#given the destination is a symlink to another file #when a plan is written #then the other file is untouched", async () => {
-      // given
-      const directory = project()
-      const victim = join(base, "victim-" + String(counter))
-      writeFileSync(victim, "victim")
-      mkdirSync(join(directory, ".omo/plans"), { recursive: true })
-      symlinkSync(victim, join(directory, ".omo/plans/a.md"))
+    test.skipIf(!posix)(
+      "#given the destination is a symlink to another file #when a plan is written #then the other file is untouched",
+      async () => {
+        // given
+        const directory = project()
+        const victim = join(base, "victim-" + String(counter))
+        writeFileSync(victim, "victim")
+        mkdirSync(join(directory, ".omo/plans"), { recursive: true })
+        symlinkSync(victim, join(directory, ".omo/plans/a.md"))
 
-      // when
-      const write = writePlan(directory, { path: ".omo/plans/a.md", content: "x" }, writer.options)
+        // when
+        const write = writePlan(
+          directory,
+          { path: ".omo/plans/a.md", content: "x" },
+          writer.options,
+        )
 
-      // then
-      await expect(write).rejects.toThrow()
-      expect(readFileSync(victim, "utf8")).toBe("victim")
-    })
+        // then
+        await expect(write).rejects.toThrow()
+        expect(readFileSync(victim, "utf8")).toBe("victim")
+      },
+    )
 
     test("#given paths outside the plan folders #when a plan is written #then the input is rejected before any write", async () => {
       // given
       const directory = project()
 
       // when
-      const attempts = [".omo/plans/../../escape.md", ".omo/plans/sub/a.md", ".omo/other/a.md", "/tmp/a.md", ".omo/plans/.hidden.md"]
-        .map(path => writePlan(directory, { path, content: "x" }, writer.options))
+      const attempts = [
+        ".omo/plans/../../escape.md",
+        ".omo/plans/sub/a.md",
+        ".omo/other/a.md",
+        "/tmp/a.md",
+        ".omo/plans/.hidden.md",
+      ].map(path => writePlan(directory, { path, content: "x" }, writer.options))
 
       // then
       for (const attempt of attempts) await expect(attempt).rejects.toThrow()

@@ -88,7 +88,11 @@ function normalizeContext7ApiKey(value: string | undefined): string | null {
 }
 
 function isPlaceholderContext7ApiKey(value: string): boolean {
-  const normalized = value.trim().toLowerCase().replace(/[<>"'`]/g, "").replace(/[\s_-]+/g, " ")
+  const normalized = value
+    .trim()
+    .toLowerCase()
+    .replace(/[<>"'`]/g, "")
+    .replace(/[\s_-]+/g, " ")
   return normalized.length === 0 || normalized === "your api key"
 }
 
@@ -210,31 +214,36 @@ export async function registerMcp(
   // Existing host configuration is authoritative, including intentionally disabled servers.
   const servers = ctx.options.builtinMcps === true ? createBuiltinMcps(options) : {}
   const registrations: { dispose(): Promise<void> }[] = []
-  const cleanup = async () => { for (const handle of registrations.splice(0).reverse()) await handle.dispose() }
+  const cleanup = async () => {
+    for (const handle of registrations.splice(0).reverse()) await handle.dispose()
+  }
   try {
     for (const [name, v1] of Object.entries(servers)) {
       const v2 = toV2ServerConfig(v1)
-      registrations.push(await ctx.mcp.transform((editor) => {
-        if (editor.get(name) === undefined) editor.set(name, v2)
-      }))
+      registrations.push(
+        await ctx.mcp.transform(editor => {
+          if (editor.get(name) === undefined) editor.set(name, v2)
+        }),
+      )
     }
     // Diagnostic RPC (id "omo.mcp"): the live `ctx.mcp.list()`, to check which servers a session sees.
-    registrations.push(await ctx.rpc.register(
-      omoMcpRpc,
-      {
+    registrations.push(
+      await ctx.rpc.register(omoMcpRpc, {
         list: async () => {
-          const location = ctx.location?.directory ? { location: { directory: ctx.location.directory } } : undefined
+          const location = ctx.location?.directory
+            ? { location: { directory: ctx.location.directory } }
+            : undefined
           const result = await ctx.mcp.list(location)
           return {
-            servers: result.data.map((server) => ({
+            servers: result.data.map(server => ({
               name: server.name,
               status: server.status.status,
               ...("error" in server.status ? { error: server.status.error } : {}),
             })),
           }
         },
-      },
-    ))
+      }),
+    )
     return cleanup
   } catch (error) {
     await cleanup()

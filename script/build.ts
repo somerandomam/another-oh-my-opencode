@@ -51,7 +51,11 @@ async function stage(): Promise<void> {
       )
     }
     await mkdir(join(staging, "notices"))
-    for (const name of ["UPSTREAM-LICENSE.md", "UPSTREAM-THIRD-PARTY-NOTICES.md", "SENPI-NOTICE.md"]) {
+    for (const name of [
+      "UPSTREAM-LICENSE.md",
+      "UPSTREAM-THIRD-PARTY-NOTICES.md",
+      "SENPI-NOTICE.md",
+    ]) {
       await copyFile(new URL("original-prompts/" + name, source), join(staging, "notices", name))
     }
     await copyFile(
