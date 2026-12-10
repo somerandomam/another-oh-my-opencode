@@ -3,11 +3,8 @@
     "target": "ESNext",
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "declaration": true,
-    "declarationDir": "dist",
-    "outDir": "dist",
-    "rootDir": "packages/omo-opencode/src",
     "strict": true,
+    "noEmit": true,
     "allowArbitraryExtensions": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
@@ -16,6 +13,6 @@
     "lib": ["ESNext"],
     "types": ["bun-types"]
   },
-  "include": ["packages/omo-opencode/src/**/*"],
-  "exclude": ["node_modules", "dist", "**/*.test.ts", "script"]
+  "include": ["src/**/*", "script/*.ts"],
+  "exclude": ["node_modules", "dist", "**/*.test.ts"]
 }

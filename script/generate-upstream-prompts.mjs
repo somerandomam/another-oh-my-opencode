@@ -7,7 +7,7 @@ import { join, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
-const dest = join(root, "packages/omo-opencode/src/v2/original-prompts")
+const dest = join(root, "src/original-prompts")
 const pkg = resolve(process.argv[2] ?? "")
 const bundle = await readFile(join(pkg, "dist/index.js"), "utf8")
 const hash = createHash("sha256").update(bundle).digest("hex")
