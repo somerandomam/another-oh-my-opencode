@@ -49,7 +49,7 @@ export function eligibleChildren(description: string | undefined, catalog: reado
 /** Appended when the host offers the subagent tool to a caller with no eligible child. */
 export const undispatchable = "The subagent tool is part of this request, but the host lists no child agent you may call with it. Do not call it."
 
-export async function registerRolePrompts(ctx: Plugin.Context, planActions: readonly string[]) {
+export async function registerRolePrompts(ctx: Plugin.Context, planActions: readonly string[], readsAudioVideo: boolean) {
   const registrations: { dispose(): Promise<void> }[] = []
   const cleanup = async () => { for (const handle of registrations.reverse()) await handle.dispose() }
   // Compaction and generate requests carry the same agent system and tools as the primary
@@ -73,7 +73,7 @@ export async function registerRolePrompts(ctx: Plugin.Context, planActions: read
     const skills = registeredSkills.map(skill => String(skill.id))
     // An orchestration prompt names a child to implement; only a child that can change files qualifies.
     const executors = agents.filter(id => changesFiles(catalog.find(a => String(a.id) === id)?.permissions))
-    const inventory = { tools, agents, skills, executors, categories: [] }
+    const inventory = { tools, agents, skills, executors, categories: [], readsAudioVideo }
     const original = renderOriginalPrompt(request.agent, request.model.providerID + "/" + request.model.id, inventory)
     let prompt = original === undefined
       ? "No upstream " + request.agent + " prompt is supported for the selected model " + request.model.id + ". Explain this constraint and ask the user to select a supported model or a different agent. Do not start work under a different role."

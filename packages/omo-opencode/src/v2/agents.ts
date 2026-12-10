@@ -88,6 +88,8 @@ export function readOnlyExtras(options: Readonly<Record<string, unknown>>): stri
  */
 export async function registerAgents(ctx: Plugin.Context): Promise<() => Promise<void>> {
   const extras = readOnlyExtras(ctx.options)
+  // The native read tool first returns local audio/video as media in OpenCode 2.4.6.
+  const readsAudioVideo = Bun.semver.satisfies(ctx.app.version, ">=2.4.6")
   const registration = await ctx.agent.transform(editor => {
     for (const role of roles) {
       if (editor.get(role.id) !== undefined) {
@@ -100,7 +102,9 @@ export async function registerAgents(ctx: Plugin.Context): Promise<() => Promise
       const allowOnly = role.allowOnly && role.extensible ? [...role.allowOnly, ...extras] : role.allowOnly
       editor.update(role.id, agent => {
         agent.name = Agent.Name.make(role.name)
-        agent.description = role.description
+        agent.description = role.id === "multimodal-looker" && readsAudioVideo
+          ? "Interprets supplied images, audio, video and documents without modifying them."
+          : role.description
         agent.mode = role.mode
         agent.system = marker(role.id)
         if (role.color !== undefined) agent.color = role.color
@@ -122,7 +126,7 @@ export async function registerAgents(ctx: Plugin.Context): Promise<() => Promise
     }
   })
   try {
-    const prompts = await registerRolePrompts(ctx, planActions)
+    const prompts = await registerRolePrompts(ctx, planActions, readsAudioVideo)
     return async () => { try { await prompts() } finally { await registration.dispose() } }
   } catch (error) { await registration.dispose(); throw error }
 }

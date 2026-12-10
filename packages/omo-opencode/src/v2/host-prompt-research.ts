@@ -16,9 +16,15 @@ export function adaptReadOnlyResearch(source: string): string {
     .replace(/\*\*gh API rate limit\*\* - Use cloned repo in temp directory/g, "**Upstream rate limit** - Use an already available pinned source, or report the gap")
 }
 
-export function adaptMedia(source: string, read: boolean): string {
-  const input = read ? "Prefer a supplied attachment. If only an explicit local media path is supplied, use the permission-checked read tool on that path." : "Use a supplied attachment; this request cannot read a path."
-  return source.replace(/^During look_at invocations,.*$/m, input + " Do not delegate. If the content cannot be read or the model cannot interpret that format, report the limitation; never infer media content from its name.")
+export function adaptMedia(source: string, read: boolean, readsAudioVideo: boolean): string {
+  const input = !read ? "Use a supplied attachment; this request cannot read a path."
+    : readsAudioVideo ? "Prefer a supplied attachment. If only an explicit local media path is supplied, use the permission-checked read tool on that path."
+    : "Prefer a supplied attachment. For an explicit image or PDF path, use the permission-checked read tool. It cannot open local audio or video on this host; ask for a supported attachment or transcript instead."
+  const media = source.replace(/^During look_at invocations,.*$/m, input + " Do not delegate. If the content cannot be read or the model cannot interpret that format, report the limitation; never infer media content from its name.")
     .replace("Receive an attached file or image and a goal", "Receive the supplied media and a goal")
     .replace("Analyze the attachment deeply", "Analyze only media you could actually inspect")
+  return readsAudioVideo ? media
+    .replace("Media files that need visual or document interpretation", "Media files that need visual, audio, video or document interpretation")
+    .replace("For diagrams: explain relationships, flows, architecture depicted", "$&\nFor audio and video: transcribe relevant speech and summarize events or scenes with timestamps")
+    : media
 }

@@ -10,6 +10,7 @@ export interface OriginalPromptContext {
   agents?: readonly string[]
   skills?: readonly string[]
   categories?: readonly string[]
+  readsAudioVideo?: boolean
 }
 
 // Upstream native presets gate rules on V1/Senpi tool IDs; host-prompt-adapter maps rendered names back.
@@ -40,8 +41,14 @@ export function renderOriginalPrompt(role: string, model: string, context: Origi
     case "atlas":
     case "hephaestus": {
       if (role === "hephaestus" && !isHephaestusSupportedModel(model)) return undefined
-      const agents = (context.agents ?? []).flatMap(name =>
-        Object.hasOwn(data.agents, name) ? data.agents[name] ?? [] : [])
+      const agents = (context.agents ?? []).flatMap(name => {
+        const agent = Object.hasOwn(data.agents, name) ? data.agents[name] : undefined
+        if (!agent) return []
+        if (role === "atlas" && name === "multimodal-looker" && context.readsAudioVideo) {
+          return { ...agent, description: agent.description.replace("(PDFs, images, diagrams)", "(PDFs, images, audio, video, diagrams)") }
+        }
+        return agent
+      })
       const skills = (context.skills ?? []).map(name => ({ name, location: "user" }))
       const categories = (context.categories ?? Object.keys(data.categories)).map(name => {
         const category = Object.hasOwn(data.categories, name) ? data.categories[name] : undefined

@@ -1,7 +1,7 @@
 import { adaptMedia, adaptReadOnlyResearch } from "./host-prompt-research"
 import { adaptModelFrame, adaptNoChildPrimaryWorkflow, adaptOrchestrationSections, adaptStructuralSearch, implementers } from "./host-prompt-sections"
 
-interface Inventory { tools: readonly string[]; agents: readonly string[]; skills: readonly string[]; executors?: readonly string[] }
+interface Inventory { tools: readonly string[]; agents: readonly string[]; skills: readonly string[]; executors?: readonly string[]; readsAudioVideo?: boolean }
 
 // The pinned Atlas workflow registers two milestones. OpenCode replaces the session
 // list on each write; items have content and status, not V1 IDs or priorities.
@@ -36,7 +36,13 @@ function translateCalls(source: string, inventory: Inventory): string {
     const args = piece.slice(match[0].length, end - 1)
     const id = match[1].toLowerCase()
     const literal = (key: string) => new RegExp("\\b" + key + "\\s*[:=]\\s*([\"'`])((?:\\\\.|(?!\\1)[\\s\\S])*?)\\1").exec(args)?.[2]
-    if (id.startsWith("background_")) out += "the host-delivered child result (do not poll or cancel)"
+    if (id === "background_cancel" && /(?:^|[{,])\s*["']?all["']?\s*[:=]\s*true\b/i.test(args)) out += "bulk cancellation (unsupported)"
+    else if (id === "background_cancel" && inventory.tools.includes("cancel")) {
+      const handle = literal("taskId") ?? literal("task_id") ?? literal("session_id") ?? literal("id")
+      out += handle && handle !== "..." && !handle.startsWith("bg_")
+        ? "cancel " + JSON.stringify({ ids: [handle] })
+        : "cancel with the ID returned by the call that started the work"
+    } else if (id.startsWith("background_")) out += "the host-delivered child result (do not poll" + (inventory.tools.includes("cancel") ? ")" : " or cancel)")
     else if (id === "todowrite" && inventory.tools.includes(id)) {
       out += literal("id") === "orchestrate-plan" ? atlasTracking : "use todowrite with the full session checklist"
     } else if (id === "todowrite") out += "maintain a checklist in the response"
@@ -74,11 +80,12 @@ export function adaptHostPrompt(source: string, inventory: Inventory, role?: str
   // alternative for a read-only researcher; retain its evidence requirement.
   const shell = has("bash") || has("shell")
   const todo = has("todowrite")
+  const cancel = has("cancel")
   const tracksWork = role === "atlas" || role === "sisyphus" || role === "hephaestus" || role === "sisyphus-junior"
   const preCleaned = !child && role === "metis"
     ? source.replace(/<Anti_Duplication>[\s\S]*?<\/Anti_Duplication>\s*(?:---\s*)?/, "")
     : source
-  const roleSource = adaptOrchestrationSections(role === "multimodal-looker" ? adaptMedia(preCleaned, has("read")) :
+  const roleSource = adaptOrchestrationSections(role === "multimodal-looker" ? adaptMedia(preCleaned, has("read"), inventory.readsAudioVideo === true) :
     role === "librarian" && !shell ? adaptReadOnlyResearch(preCleaned) : preCleaned, inventory, role)
   const planning = inventory.agents.includes("plan") && child ? roleSource : roleSource.replace(
     /^### Plan Agent Dependency[^\n]*\n[\s\S]*?(?=^### |(?![\s\S]))/m,
@@ -88,13 +95,19 @@ export function adaptHostPrompt(source: string, inventory: Inventory, role?: str
     if (!shell && /(?:^|[\s`])(?:gh (?:repo clone|issue view|pr view|api |search )|git (?:clone|blame|log|rev-parse)|python3 scripts\/ast_grep_helper|sg --pattern)/.test(line)) {
       return "Use available read-only source/navigation tools to locate the relevant version and lines; report when independent verification is unavailable."
     }
-    if (/Collect with background task IDs|Cleanup: Cancel disposable tasks|Cancel DISPOSABLE background tasks|^.*NEVER `background_cancel\(all=true\)/i.test(line)) return "Use the host-delivered result; do not poll or cancel children."
+    const marker = /^[ \t]*(?:[-*+]|\d+[.)])[ \t]+/.exec(line)?.[0] ?? ""
+    if (/Keep IDs separate:.*`bg_/.test(line)) return child ? marker + "Results arrive automatically. Keep the session ID returned by subagent for follow-ups." : ""
+    if (line.includes("Always cancel individually by taskId.") || /^\*\*NEVER (?:use )?`background_cancel\(all=true\)/i.test(line.slice(marker.length))) return child && cancel ? marker + "Never cancel children in bulk." : ""
+    if (/Collect with background task IDs/i.test(line)) return marker + "Use the host-delivered result; do not poll children."
+    if (/Cleanup: Cancel disposable tasks|Cancel DISPOSABLE background tasks|BEFORE final answer, cancel DISPOSABLE tasks/i.test(line)) {
+      return marker + (child && cancel ? "Cancel only unneeded children, using the session ID returned by subagent." : "Use the host-delivered result; do not poll or cancel children.")
+    }
     if (/EITHER category OR agent|MUST PASS SKILL AS TASK PARAMETER/i.test(line)) return child ? "Select a registered agent; describe relevant expertise and skills inside the assignment prompt." : "Use available evidence locally; do not dispatch child work."
     const external = line.match(/\b(websearch(?:_web_search_exa)?|webfetch|(?:grep_app|gh_grep)_searchGitHub|context7_(?:resolve-library-id|query-docs))\s*\(/)
     if (external && !has(external[1]) && !(external[1] === "websearch" && has("websearch_web_search_exa"))) {
       return "Check available documentation or source at the relevant revision, and report any missing evidence."
     }
-    return line
+    return line.replace("receive background task IDs (`bg_...`) for results and continuation session IDs", "receive results automatically and keep the returned session IDs")
   }).join("\n")
   const adapted = translateCalls(compatible, inventory)
     .replace(/each category runs on a model optimized for that specific domain/g, "assignments need the right expertise (OpenCode keeps the child’s configured model)")
@@ -108,7 +121,7 @@ export function adaptHostPrompt(source: string, inventory: Inventory, role?: str
     .replace(/\b(?:task_[a-z]+|background_task)\b/g, id => ["task_id", "task_sessions"].includes(id) ? id : capability(id, "host checklist"))
     .replace(/\b(?:run_in_background|runInBackground)\s*[:=]\s*(?:true|false|True|False)/g, "native asynchronous delivery")
     .replace(/\bbackground_output\b/g, "the host-delivered child result")
-    .replace(/\bbackground_cancel\b/g, "stop assigning further work (no cancellation call)")
+    .replace(/\bbackground_cancel\b/g, cancel ? "cancel" : "stop assigning further work (no cancellation call)")
     .replace(/\b(?:call_omo_agent|delegate_task)\b|\x60task\x60/g, child ? "subagent" : "local inspection")
     .replace(/\bsubagent_type\b/g, "agent")
     .replace(/\b(?:task_id|session_id)\b/g, "sessionID")
@@ -154,6 +167,7 @@ export function adaptHostPrompt(source: string, inventory: Inventory, role?: str
     child ? "Delegate only to registered child agents: " + (inventory.agents.join(", ") || "none") +
       ". Use subagent with agent, description, prompt and optional sessionID for a continuation. Put TASK, EXPECTED OUTCOME, REQUIRED TOOLS, MUST DO, MUST NOT DO and CONTEXT in the prompt. A child runs asynchronously; do other independent work or end the turn. Results arrive automatically. Never poll. Describe the needed expertise and pertinent skills in the child prompt; do not override the configured model."
       : "There is no child dispatch in this request. Where a workflow calls for another agent, inspect locally within permissions or recommend a separate review; do not invent another agent's verdict, and do not start another agent by other means such as a CLI or a service run from the shell.",
+    ...(child && cancel ? ["To cancel an unneeded child, pass the same session ID (ses_...) returned by subagent in the cancel tool's ids array. A successfully cancelled child sends no completion result."] : []),
     "Available skills: " + (inventory.skills.join(", ") || "none") + ". Use the host's offered skill loading mechanism; don't assume names or external runtimes exist.",
     ...(tracksWork ? [
       (todo ? "Use todowrite for multi-step work or a requested checklist. Send the full list on each change; mark an item completed only after verifying its result."

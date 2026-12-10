@@ -123,7 +123,7 @@ export function adaptNoChildPrimaryWorkflow(source: string): string {
     .replace("then consult Oracle", "then report the blocker")
     .replace("DOCUMENT what you tried → CONSULT Oracle", "DOCUMENT what you tried")
     .replace("If Oracle fails → ASK USER", "If still blocked → ASK USER")
-    .replace(/^### Before Delivering Final Answer:\n- If Oracle is running:[^\n]*\nUse the host-delivered result;[^\n]*\n/m, "")
+    .replace(/^### Before Delivering Final Answer:\n- If Oracle is running:[^\n]*\n- Use the host-delivered result;[^\n]*\n/m, "")
     .replace(/^- (?:\*\*Delegation\*\* → Agent result|Delivering final answer before collecting Oracle|\*\*(?:Background Tasks|Delegation Duplication|Oracle)\*\*:|\*\*Search\*\*: Firing agents|.the host-delivered child result \(do not poll or cancel\). - \*\*Never\.\*\* Always cancel individually)[^\n]*\n/gm, "")
 }
 

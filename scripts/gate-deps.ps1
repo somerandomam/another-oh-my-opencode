@@ -1,5 +1,5 @@
 # Gate: deps must not use @opencode-ai/* (V1 line); every @opencode/* dep
-# must be pinned EXACTLY to 2.4.4.
+# must be pinned EXACTLY to 2.4.6.
 # Usage: pwsh scripts/gate-deps.ps1 [-Target packages/]
 param([string]$Target = "packages/")
 $root = Split-Path -Parent $PSScriptRoot
@@ -20,8 +20,8 @@ foreach ($pj in $pkgFiles) {
         Write-Error "$($pj.FullName): forbidden V1 dep $k@$v"
         $fail = $true
       }
-      if ($k -like "@opencode/*" -and $v -ne "2.4.4") {
-        Write-Error "$($pj.FullName): $k must be exact 2.4.4, found $v"
+      if ($k -like "@opencode/*" -and $v -ne "2.4.6") {
+        Write-Error "$($pj.FullName): $k must be exact 2.4.6, found $v"
         $fail = $true
       }
     }

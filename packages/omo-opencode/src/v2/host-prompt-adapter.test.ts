@@ -14,6 +14,43 @@ const models = [
 const legacy = /\b(?:call_omo_agent|delegate_task|background_output|background_cancel|run_in_background|load_skills|subagent_type|skill_mcp|look_at|interactive_bash|apply_patch)\b|\btool\.monitor\b|`monitor`|\btask\(/
 
 describe("adaptHostPrompt", () => {
+  test("multimodal-looker distinguishes attachments, image/PDF paths and native audio/video reads", () => {
+    const original = renderOriginalPrompt("multimodal-looker", "openai/gpt-5.4", full)!
+    const render = (read: boolean, readsAudioVideo: boolean) => adaptHostPrompt(original, {
+      tools: read ? ["read"] : [], agents: [], skills: [], readsAudioVideo,
+    }, "multimodal-looker")
+
+    const attachment = render(false, true)
+    expect(attachment).toContain("cannot read a path")
+    expect(attachment).not.toContain("permission-checked read tool")
+    const legacyRead = render(true, false)
+    expect(legacyRead).toContain("image or PDF path")
+    expect(legacyRead).toContain("cannot open local audio or video")
+    const mediaRead = render(true, true)
+    expect(mediaRead).toContain("use the permission-checked read tool")
+    expect(mediaRead).not.toContain("cannot open local audio or video")
+    expect(mediaRead).toMatch(/audio and video:[^\n]+timestamps/i)
+  })
+
+  test("Atlas lists audio and video only for a capable host with an eligible looker", () => {
+    function lookerRow(readsAudioVideo: boolean, eligible = agents) {
+      const inventory = { ...full, agents: eligible, readsAudioVideo }
+      const original = renderOriginalPrompt("atlas", "openai/gpt-5.4", inventory)!
+      return adaptHostPrompt(original, inventory, "atlas").split("\n").find(line => line.startsWith("- **`multimodal-looker`**"))
+    }
+    expect(lookerRow(true)).toMatch(/images, audio, video/)
+    expect(lookerRow(false)).toMatch(/PDFs, images, diagrams/)
+    expect(lookerRow(true, ["sisyphus-junior"])).toBeUndefined()
+  })
+
+  test("rewritten background instructions retain their Markdown list markers", () => {
+    const source = "6. Cleanup: Cancel disposable tasks\n  * Keep IDs separate: `bg_...`\n- Collect with background task IDs\n* Always cancel individually by taskId."
+    for (const offered of [tools, [...tools, "cancel"]]) {
+      const body = adaptHostPrompt(source, { ...full, tools: offered }).split("\n").slice(0, 4)
+      expect(body.map(line => line.match(/^\s*(?:[-*]|\d+\.)\s+/)?.[0])).toEqual(["6. ", "  * ", "- ", offered.includes("cancel") ? "* " : undefined])
+      expect(body.join("\n")).not.toMatch(/\bbg_|taskId|Cleanup:/)
+    }
+  })
   describe("#given a legacy delegation call and a host that offers the subagent tool", () => {
     test("#when the requested agent is registered #then the call names the native tool and that agent", () => {
       // given
@@ -357,6 +394,37 @@ describe("adaptHostPrompt", () => {
       expect(gpt54).toContain("`shell`")
       expect(gpt54).not.toContain("`apply_patch`")
       expect(gpt54ReadOnly).not.toContain("`patch`")
+    })
+
+    test("#when OpenCode 2.4.6 offers the cancel tool #then legacy background_cancel calls translate to cancel by ID without leaving legacy names", () => {
+      // given
+      const source = 'Stop work with background_cancel(taskId="job_42") or refer to background_cancel.'
+      const withCancel = { tools: [...tools, "cancel"], agents, skills: [] }
+      const withoutCancel = { tools, agents, skills: [] }
+
+      // when
+      const adaptedWith = adaptHostPrompt(source, withCancel, "sisyphus")
+      const adaptedWithout = adaptHostPrompt(source, withoutCancel, "sisyphus")
+
+      // then
+      expect(adaptedWith).toContain('cancel {"ids":["job_42"]}')
+      expect(adaptedWith).not.toMatch(legacy)
+      expect(adaptedWithout).not.toContain('cancel {"ids":')
+      expect(adaptedWithout).not.toMatch(legacy)
+    })
+
+    test("#when rendering child cancellation #then only a specific native ID becomes a cancel call", () => {
+      const inventory = { ...full, tools: [...tools, "cancel"] }
+      const source = 'background_cancel(all=true); background_cancel(taskId="bg_explore_xxx"); background_cancel(taskId="ses_123"); background_cancel(task_id="job_45"); background_cancel(session_id="ses_67"); background_cancel(task_id="bg_obsolete")'
+      const adapted = adaptHostPrompt(source, inventory, "sisyphus")
+      expect(adapted.match(/\bcancel \{[^}]*\}/g)).toEqual(['cancel {"ids":["ses_123"]}', 'cancel {"ids":["job_45"]}', 'cancel {"ids":["ses_67"]}'])
+      for (const role of ["sisyphus", "hephaestus", "atlas"]) {
+        for (const model of models) {
+          const original = renderOriginalPrompt(role, model, { ...inventory, categories: [] })
+          if (original === undefined) continue
+          expect(adaptHostPrompt(original, inventory, role)).not.toMatch(/\bbg_|\btaskId\b/)
+        }
+      }
     })
 
     test("#given Atlas without direct edit tools but with subagent and an implementing sisyphus-junior #when rendered across model families #then it delegates implementation without read-only contradictions", () => {

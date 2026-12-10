@@ -45,7 +45,7 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
-    "@opencode/client": "2.4.4",
-    "@opencode/plugin": "2.4.4"
+    "@opencode/client": "2.4.6",
+    "@opencode/plugin": "2.4.6"
   }
 }

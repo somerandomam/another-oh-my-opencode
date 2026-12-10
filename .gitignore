@@ -68,6 +68,7 @@ plans/
 !.claude/commands
 !.claude/settings.json
 .dys/
+.codegraph/
 
 # Committed omo state. Everything else under .omo/ (evidence, plans, drafts, ...) is per-session
 # and stays ignored; these negations come last so they also win over the artifact patterns above.
