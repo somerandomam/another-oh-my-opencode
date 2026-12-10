@@ -9,24 +9,25 @@ import { z } from "zod"
  * authoritative: the builtin set is off by default, and when it is enabled a server the
  * host already defines (including a disabled one) is never replaced.
  *
- * Shape note: V1 `enabled: boolean` becomes the optional V2 `disabled` flag.
+ * Shape note: a builtin is described with `enabled: boolean`; the host takes the optional
+ * `disabled` flag instead.
  */
 
 // ---------------------------------------------------------------------------
-// Types derived from the V2 plugin Context (no @opencode/schema runtime import)
+// Types derived from the plugin Context (no @opencode/schema runtime import)
 // ---------------------------------------------------------------------------
 
 type PluginContext = Parameters<Parameters<typeof Plugin.define>[0]["setup"]>[0]
 type MCPEditor = Parameters<Parameters<PluginContext["mcp"]["transform"]>[0]>[0]
 
-/** V2 `Mcp.ServerConfig` — the accepted shape of `editor.set(name, config)`. */
-export type V2ServerConfig = Parameters<MCPEditor["set"]>[1]
+/** The host's `Mcp.ServerConfig`: the accepted shape of `editor.set(name, config)`. */
+export type ServerConfig = Parameters<MCPEditor["set"]>[1]
 
 // ---------------------------------------------------------------------------
-// V1 config shapes (parity with src/mcp/*.ts)
+// Builtin config shapes
 // ---------------------------------------------------------------------------
 
-export type V1RemoteMcpConfig = {
+export type RemoteMcpConfig = {
   readonly type: "remote"
   readonly url: string
   readonly enabled: boolean
@@ -34,7 +35,7 @@ export type V1RemoteMcpConfig = {
   readonly oauth?: false
 }
 
-export type V1LocalMcpConfig = {
+export type LocalMcpConfig = {
   readonly type: "local"
   readonly command: string[]
   readonly enabled: boolean
@@ -42,39 +43,39 @@ export type V1LocalMcpConfig = {
   readonly environment?: Record<string, string>
 }
 
-export type V1McpConfig = V1RemoteMcpConfig | V1LocalMcpConfig
+export type BuiltinMcpConfig = RemoteMcpConfig | LocalMcpConfig
 
 // ---------------------------------------------------------------------------
-// Shape migration (V1 `enabled` → V2 `disabled`)
+// Shape conversion (`enabled` to the host's `disabled`)
 // ---------------------------------------------------------------------------
 
 /**
- * Convert a V1 MCP config to the V2 `Mcp.ServerConfig` shape. The V1
- * `enabled: boolean` flag is inverted into the V2 optional `disabled` flag
- * (V2 omits `disabled` for an enabled server).
+ * Convert a builtin MCP config to the host's `Mcp.ServerConfig` shape. The
+ * `enabled: boolean` flag is inverted into the optional `disabled` flag
+ * (the host omits `disabled` for an enabled server).
  */
-export function toV2ServerConfig(v1: V1McpConfig): V2ServerConfig {
-  if (v1.type === "local") {
+export function toServerConfig(builtin: BuiltinMcpConfig): ServerConfig {
+  if (builtin.type === "local") {
     return {
       type: "local",
-      command: [...v1.command],
-      ...(v1.cwd !== undefined ? { cwd: v1.cwd } : {}),
-      ...(v1.environment !== undefined ? { environment: { ...v1.environment } } : {}),
-      ...(v1.enabled === false ? { disabled: true } : {}),
+      command: [...builtin.command],
+      ...(builtin.cwd !== undefined ? { cwd: builtin.cwd } : {}),
+      ...(builtin.environment !== undefined ? { environment: { ...builtin.environment } } : {}),
+      ...(builtin.enabled === false ? { disabled: true } : {}),
     }
   }
 
   return {
     type: "remote",
-    url: v1.url,
-    ...(v1.headers !== undefined ? { headers: { ...v1.headers } } : {}),
-    ...(v1.oauth !== undefined ? { oauth: v1.oauth } : {}),
-    ...(v1.enabled === false ? { disabled: true } : {}),
+    url: builtin.url,
+    ...(builtin.headers !== undefined ? { headers: { ...builtin.headers } } : {}),
+    ...(builtin.oauth !== undefined ? { oauth: builtin.oauth } : {}),
+    ...(builtin.enabled === false ? { disabled: true } : {}),
   }
 }
 
 // ---------------------------------------------------------------------------
-// Builtin factories (parity with src/mcp/context7.ts, websearch.ts, grep-app.ts)
+// Builtin factories: context7, grep_app, websearch, lsp
 // ---------------------------------------------------------------------------
 
 const CONTEXT7_URL = "https://mcp.context7.com/mcp"
@@ -98,7 +99,7 @@ function isPlaceholderContext7ApiKey(value: string): boolean {
 
 export function createContext7Config(
   env: Record<string, string | undefined> = process.env,
-): V1RemoteMcpConfig {
+): RemoteMcpConfig {
   const apiKey = normalizeContext7ApiKey(env.CONTEXT7_API_KEY)
   return {
     type: "remote",
@@ -109,14 +110,14 @@ export function createContext7Config(
   }
 }
 
-export function createGrepAppConfig(): V1RemoteMcpConfig {
+export function createGrepAppConfig(): RemoteMcpConfig {
   return { type: "remote", url: GREP_APP_URL, enabled: true, oauth: false }
 }
 
 export function createWebsearchConfig(
   env: Record<string, string | undefined> = process.env,
   provider: "exa" | "tavily" = "exa",
-): V1RemoteMcpConfig | undefined {
+): RemoteMcpConfig | undefined {
   if (provider === "tavily") {
     const tavilyKey = env.TAVILY_API_KEY
     if (!tavilyKey) return undefined
@@ -144,7 +145,7 @@ export function createWebsearchConfig(
  */
 export function createLspServerConfig(
   env: Record<string, string | undefined> = process.env,
-): V1LocalMcpConfig | undefined {
+): LocalMcpConfig | undefined {
   const daemonCli = env.OMO_LSP_DAEMON_CLI
   if (typeof daemonCli !== "string" || daemonCli.length === 0) return undefined
   return {
@@ -156,7 +157,7 @@ export function createLspServerConfig(
 }
 
 // ---------------------------------------------------------------------------
-// Builtin factory (parity with src/mcp/index.ts createBuiltinMcps)
+// The builtin set
 // ---------------------------------------------------------------------------
 
 export type BuiltinMcpOptions = {
@@ -165,10 +166,12 @@ export type BuiltinMcpOptions = {
   readonly websearchProvider?: "exa" | "tavily"
 }
 
-export function createBuiltinMcps(options: BuiltinMcpOptions = {}): Record<string, V1McpConfig> {
+export function createBuiltinMcps(
+  options: BuiltinMcpOptions = {},
+): Record<string, BuiltinMcpConfig> {
   const disabled = new Set(options.disabledMcps ?? [])
   const env = options.env ?? process.env
-  const mcps: Record<string, V1McpConfig> = {}
+  const mcps: Record<string, BuiltinMcpConfig> = {}
 
   if (!disabled.has("websearch")) {
     const websearch = createWebsearchConfig(env, options.websearchProvider ?? "exa")
@@ -218,11 +221,11 @@ export async function registerMcp(
     for (const handle of registrations.splice(0).reverse()) await handle.dispose()
   }
   try {
-    for (const [name, v1] of Object.entries(servers)) {
-      const v2 = toV2ServerConfig(v1)
+    for (const [name, builtin] of Object.entries(servers)) {
+      const config = toServerConfig(builtin)
       registrations.push(
         await ctx.mcp.transform(editor => {
-          if (editor.get(name) === undefined) editor.set(name, v2)
+          if (editor.get(name) === undefined) editor.set(name, config)
         }),
       )
     }

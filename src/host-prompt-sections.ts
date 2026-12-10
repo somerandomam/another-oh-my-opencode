@@ -269,7 +269,7 @@ export function adaptOrchestrationSections(
       completion,
     )
     .replace(/Check boulder state/g, "Check plan progress")
-    // The planner's handoff names a slash command this port does not register.
+    // The planner's handoff names a slash command this plugin does not register.
     .replace(
       / \(e\.g\. `\/ulw-execute`\)/g,
       " (for example a session with Atlas or Sisyphus that is given the plan path)",

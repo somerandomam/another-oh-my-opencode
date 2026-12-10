@@ -9,14 +9,8 @@ import { registerPresets } from "./presets"
 import { registerPresetCleanup } from "./preset-cleanup"
 
 /**
- * [OMC] v2 entry point — full server-side wiring (tasks 9-15).
- *
- * This is the opencode v2 plugin contract port of the V1 `PluginModule`
- * server entry (src/index.ts → testing/create-plugin-module.ts). The TUI
- * binding layer is exposed as a separate `tui` entrypoint
- * (`src/v2/tui-entry.ts`, package exports `./tui`) mirroring the V1
- * `PluginModule { server, tui }` shape via `Host.resolve`
- * `Entrypoints{server, tui, rpc}`.
+ * Server entry of the plugin. The TUI side is a separate entry, `tui-entry.ts`, which the
+ * host resolves through the package export `./tui`.
  *
  * Publish status only after all features have registered. A missing agent
  * catalog must be visible as a failed load, not as a healthy plugin.
@@ -32,7 +26,7 @@ const bootstrapRpc = {
   events: {},
 }
 
-export const omoV2Plugin = Plugin.define({
+export const omoPlugin = Plugin.define({
   id: "oh-my-openagent",
   async setup(ctx) {
     const cleanups: Array<() => Promise<void>> = []
@@ -41,7 +35,7 @@ export const omoV2Plugin = Plugin.define({
         try {
           await dispose()
         } catch (error) {
-          console.error("[OMC] v2 dispose step failed:", error)
+          console.error("[OmO] dispose step failed:", error)
         }
       }
     }
@@ -69,4 +63,4 @@ export const omoV2Plugin = Plugin.define({
   },
 })
 
-export default omoV2Plugin
+export default omoPlugin

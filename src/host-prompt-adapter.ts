@@ -16,7 +16,7 @@ interface Inventory {
 }
 
 // The pinned Atlas workflow registers two milestones. OpenCode replaces the session
-// list on each write; items have content and status, not V1 IDs or priorities.
+// list on each write; items have content and status, not OpenCode 1 IDs or priorities.
 const finalWave = "Pass Final Verification Wave - ALL reviewers APPROVE"
 const atlasTracking =
   "todowrite(" +

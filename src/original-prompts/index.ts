@@ -25,7 +25,7 @@ export interface OriginalPromptContext {
   readsAudioVideo?: boolean
 }
 
-// Upstream native presets gate rules on V1/Senpi tool IDs; host-prompt-adapter maps rendered names back.
+// Upstream native presets gate rules on OpenCode 1 and Senpi tool IDs; host-prompt-adapter maps rendered names back.
 function nativeFrameTools(tools: readonly string[]): string[] {
   return [
     ...new Set(

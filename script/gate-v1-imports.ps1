@@ -1,4 +1,4 @@
-# Gate: V1 @opencode-ai/* imports must not remain in ported source.
+# Gate: V1 (OpenCode 1 SDK) @opencode-ai/* imports must not appear in the plugin source.
 # Usage: pwsh script/gate-v1-imports.ps1 [-Target src/]
 param([string]$Target = "src/")
 $root = Split-Path -Parent $PSScriptRoot

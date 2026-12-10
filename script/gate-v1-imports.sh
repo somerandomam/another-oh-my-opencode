@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Gate: V1 @opencode-ai/* imports must not remain in ported source.
+# Gate: V1 (OpenCode 1 SDK) @opencode-ai/* imports must not appear in the plugin source.
 # Usage: script/gate-v1-imports.sh [target]   (default: src/)
 set -uo pipefail
 cd "$(dirname "$0")/.."
