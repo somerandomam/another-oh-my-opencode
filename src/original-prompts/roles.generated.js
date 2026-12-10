@@ -1,5 +1,5 @@
 // allow: SIZE_OK — generated original prompt data/renderers; do not edit.
-// Modified from oh-my-opencode@5.1.101 for OpenCode V2; see UPSTREAM-LICENSE.md,
+// Modified from oh-my-opencode@5.1.101 for OpenCode 2; see UPSTREAM-LICENSE.md,
 // UPSTREAM-THIRD-PARTY-NOTICES.md and SENPI-NOTICE.md. dist/index.js SHA-256 69565b1868d51b811a7c834b3ea16e3ab1df9a90ec2305b7a7098329b6e3ec66
 
 import { withRefusalRule } from './native.generated.js';

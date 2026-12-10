@@ -17,7 +17,7 @@ const lines = bundle.split("\n")
 const slice = (first, last) => lines.slice(first - 1, last).join("\n")
 const header =
   "// allow: SIZE_OK — generated original prompt data/renderers; do not edit.\n" +
-  "// Modified from oh-my-opencode@5.1.101 for OpenCode V2; see UPSTREAM-LICENSE.md,\n" +
+  "// Modified from oh-my-opencode@5.1.101 for OpenCode 2; see UPSTREAM-LICENSE.md,\n" +
   "// UPSTREAM-THIRD-PARTY-NOTICES.md and SENPI-NOTICE.md. dist/index.js SHA-256 " +
   hash +
   "\n"

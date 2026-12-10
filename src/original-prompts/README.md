@@ -1,4 +1,4 @@
-# OmO prompt source (modified for the V2 host)
+# OmO prompt source (modified for the OpenCode 2 host)
 
 The source of truth is the released **oh-my-opencode 5.1.101** npm tarball,
 git revision `f266518aa656bc0cd2ba5bf1bcfa2a673f36d94e`, tarball SHA-256
@@ -22,8 +22,8 @@ specialists stay unframed. GPT-6.2 standalone Hephaestus does not append its
 legacy role, and unsupported models return no Hephaestus prompt. The
 Librarian's date and native core workstation facts come from the runtime.
 Environment injection done by the original plugin *outside* its role factory
-is not part of this renderer. Explicit category lists describe available V2
-categories, and skills provided as names use upstream's user-skill display.
+is not part of this renderer. Explicit category lists describe the categories
+of this host, and skills provided as names use upstream's user-skill display.
 
 At request time `host-prompt-adapter.ts` and `host-prompt-sections.ts` adapt the
 rendered text to the host. Calls to OmO 5.x tools are rewritten for the native

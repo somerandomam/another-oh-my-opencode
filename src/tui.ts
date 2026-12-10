@@ -27,7 +27,7 @@ export async function registerTui(ctx: Plugin.Context): Promise<() => void> {
   const [disclosure, setDisclosure] = ctx.storage.memory<{
     parent: string
     overrides: Record<string, boolean>
-  }>("sidebar-disclosure-v2", { initial: { parent: "", overrides: {} } })
+  }>("sidebar-disclosure", { initial: { parent: "", overrides: {} } })
   const { text, categorical } = ctx.theme
   const statusColor = {
     running: text.feedback.success.base,

@@ -19,7 +19,7 @@ export type SidebarJob = ReturnType<typeof taskRow>
 export function sidebarTasks(ctx: Plugin.Context) {
   // The native list contains running jobs only. Keep recent transitions in TUI
   // memory so a job doesn't disappear the moment the host removes it.
-  const [state, mutate] = ctx.storage.memory<{ events: SidebarJob[] }>("task-events-v2", {
+  const [state, mutate] = ctx.storage.memory<{ events: SidebarJob[] }>("task-events", {
     initial: { events: [] },
   })
   const dispose = ctx.data.on("experimental.job.updated", ({ data: { info } }) => {

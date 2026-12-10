@@ -2,7 +2,7 @@
 
 This repository holds one thing: the OmO plugin for OpenCode 2.4.x. It is built against `@opencode/plugin@2.4.6` and `@opencode/client@2.4.6` and run against OpenCode 2.4.4, 2.4.5 and 2.4.6.
 
-It started from `fazulfi/omo-v2`, a port of `code-yeongyu/oh-my-openagent` 5.1.4. The monorepo that surrounded the port (the OpenCode 1 plugin, the Codex and Senpi adapters, the core packages, the CLI, the website, their CI) was removed on 2026-12-10 and exists only in git history. For behavior and options read [`README.md`](README.md) first.
+It started from a community port of `code-yeongyu/oh-my-openagent` 5.1.4 to OpenCode 2; [`README.md`](README.md) names the source. The monorepo that surrounded the port (the OpenCode 1 plugin, the Codex and Senpi adapters, the core packages, the CLI, the website, their CI) was removed on 2026-12-10 and exists only in git history. For behavior and options read `README.md` first.
 
 ## STOP. QA IS MANDATORY. EVERY TIME A CHANGE REACHES OPENCODE.
 
@@ -84,7 +84,8 @@ These names are stored in user configs, sessions and plugin storage. Renaming on
 
 - Plugin ids `oh-my-openagent` and `oh-my-openagent:tui`; the build output path `dist/opencode-plugin`.
 - RPC ids `omo`, `omo.tools`, `omo.skill`, `omo.mcp`, `omo.presets`; the `omo.preset` command (`/preset`); the tool `omo_plan_write`; the skill `ulw-plan`.
-- Storage keys: `preset:`, `preset-applied:`, `preset-applied-child:`, `preset-revision:`, `preset-requests:`, `preset-receipt:`, `preset-meta:child-applied-index-v1`, the `v2:` prefix of preset request ids, `task-events-v2`, `sidebar-disclosure-v2`.
+- Storage keys: `preset:`, `preset-applied:`, `preset-applied-child:`, `preset-revision:`, `preset-requests:`, `preset-receipt:`, `preset-meta:child-applied-index-v1`, and the `picker:` prefix of preset request ids. The prefix marks ids that have a durable receipt: an id without it, in a session whose older request history is full, may have been evicted from that history and is never reported as withdrawn.
+- Not part of this surface: the TUI's `ctx.storage.memory` keys (`task-events`, `sidebar-disclosure`). That store lives in the TUI process and is gone when it exits.
 - Plugin options `readOnlyTools`, `builtinMcps`, `sidebar`; the file `omo-model-presets.json`.
 - Agent ids: `sisyphus`, `hephaestus`, `atlas`, `prometheus`, `oracle`, `librarian`, `explore`, `multimodal-looker`, `metis`, `momus`, `sisyphus-junior`.
 

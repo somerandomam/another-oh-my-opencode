@@ -410,7 +410,7 @@ describe("presetPicker", () => {
 
   test("#given a newer list response with invalid JSON already shown #when a delayed older list response with a valid catalog arrives #then the older list does not clear the catalog error", async () => {
     // given
-    const delayedRev2 = Promise.withResolvers<Record<string, unknown>>()
+    const delayedSecondRevision = Promise.withResolvers<Record<string, unknown>>()
     let listCalls = 0
     const h = makeHarness({
       onRpc: async () => {
@@ -424,7 +424,7 @@ describe("presetPicker", () => {
             revision: 1,
           }
         }
-        if (listCalls === 2) return delayedRev2.promise
+        if (listCalls === 2) return delayedSecondRevision.promise
         return {
           names: [],
           selected: null,
@@ -442,7 +442,7 @@ describe("presetPicker", () => {
     await new Promise(resolve => setTimeout(resolve, 15))
     expect(h.store.error).toBe("omo-model-presets.json is not valid JSON")
 
-    delayedRev2.resolve({ names: ["fast"], selected: "fast", stamp: "s2", revision: 2 })
+    delayedSecondRevision.resolve({ names: ["fast"], selected: "fast", stamp: "s2", revision: 2 })
     await new Promise(resolve => setTimeout(resolve, 15))
 
     // then
