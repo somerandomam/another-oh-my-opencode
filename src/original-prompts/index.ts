@@ -47,14 +47,31 @@ function nativeFrameTools(tools: readonly string[]): string[] {
   ]
 }
 
+// Route GPT-6.3 Astra IDs to the standalone gpt-6.2 preset and GPT-6 role variants until an upstream tarball ships gpt-6.3.
+function isGpt63AstraModel(model: string): boolean {
+  return /(?:^|[/@:._-])gpt[._-]?6(?:[._-]3|3)[._-]astra(?:$|[/@:._-])/i.test(
+    model.trim().replace(/\s+/g, "-"),
+  )
+}
+
 export function renderOriginalPrompt(
   role: string,
   model: string,
   context: OriginalPromptContext,
 ): string | undefined {
+  const astra63 = isGpt63AstraModel(model)
+  const slash = model.indexOf("/")
+  const provider = slash === -1 ? "" : model.slice(0, slash)
+  const id = slash === -1 ? model : model.slice(slash + 1)
+  const routeModel = astra63 ? (provider ? `${provider}/gpt-6.2-astra` : "gpt-6.2-astra") : model
   const frameTools = nativeFrameTools(context.tools)
-  const core = (body: string, restriction?: "hephaestus") =>
-    buildNativeAgentPrompt(model, body, frameTools, restriction)
+  const core = (body: string, restriction?: "hephaestus") => {
+    const rendered = buildNativeAgentPrompt(routeModel, body, frameTools, restriction)
+    if (!astra63 || !model) return rendered
+    const routedIdentity = `Model: ${JSON.stringify({ provider, id: "gpt-6.2-astra", preset: "gpt-6.2" })}`
+    const actualIdentity = `Model: ${JSON.stringify({ provider, id, preset: "gpt-6.2" })}`
+    return rendered.replace(routedIdentity, () => actualIdentity)
+  }
   switch (role) {
     case "explore":
       return data.explore
@@ -67,17 +84,19 @@ export function renderOriginalPrompt(
     case "prometheus":
       return withRefusalRule(data.prometheus)
     case "metis":
-      return withRefusalRule(data.metis[isKimiK2CodeModel(model) ? 1 : 0])
+      return withRefusalRule(data.metis[isKimiK2CodeModel(routeModel) ? 1 : 0])
     case "momus":
       return withRefusalRule(
-        data.momus[isGpt5_6Model(model) || isGpt6Model(model) ? 2 : isGptModel(model) ? 1 : 0],
+        data.momus[
+          isGpt5_6Model(routeModel) || isGpt6Model(routeModel) ? 2 : isGptModel(routeModel) ? 1 : 0
+        ],
       )
     case "oracle":
       return withRefusalRule(
         data.oracle[
-          isGpt5_5Model(model) || isGpt5_6Model(model) || isGpt6Model(model)
+          isGpt5_5Model(routeModel) || isGpt5_6Model(routeModel) || isGpt6Model(routeModel)
             ? 2
-            : isGptModel(model)
+            : isGptModel(routeModel)
               ? 1
               : 0
         ],
@@ -85,7 +104,7 @@ export function renderOriginalPrompt(
     case "sisyphus":
     case "atlas":
     case "hephaestus": {
-      if (role === "hephaestus" && !isHephaestusSupportedModel(model)) return undefined
+      if (role === "hephaestus" && !isHephaestusSupportedModel(routeModel)) return undefined
       const agents = (context.agents ?? []).flatMap(name => {
         const agent = Object.hasOwn(data.agents, name) ? data.agents[name] : undefined
         if (!agent) return []
@@ -112,7 +131,7 @@ export function renderOriginalPrompt(
       if (role === "atlas")
         return core(
           buildDynamicOrchestratorPrompt({
-            model,
+            model: routeModel,
             availableAgents: agents,
             availableSkills: skills,
             userCategories: Object.fromEntries(
@@ -123,7 +142,9 @@ export function renderOriginalPrompt(
       const tools = categorizeTools2(context.tools)
       if (role === "sisyphus")
         return core(
-          withRefusalRule(buildDefaultSisyphusPrompt(model, agents, tools, skills, categories)),
+          withRefusalRule(
+            buildDefaultSisyphusPrompt(routeModel, agents, tools, skills, categories),
+          ),
         )
       const specialists = agents.filter(agent =>
         ["explore", "librarian", "oracle"].includes(agent.name),

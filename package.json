@@ -37,14 +37,14 @@
   "author": "YeonGyu-Kim",
   "license": "SUL-1.0",
   "dependencies": {
-    "@opencode/client": "2.4.6",
-    "@opencode/plugin": "2.4.6",
+    "@opencode/client": "2.5.1",
+    "@opencode/plugin": "2.5.1",
     "@opentui/solid": "0.9.13",
     "zod": "^4.6.5"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
-    "@opencode/theme": "2.4.6",
+    "@opencode/theme": "2.5.1",
     "@opentui/core": "0.9.13",
     "bun-types": "1.4.2",
     "typescript": "^7.0.2"

@@ -18,8 +18,10 @@ bun script/generate-upstream-prompts.mjs "$tmp/package"
 ```
 
 The three raw-text
-specialists stay unframed. GPT-6.2 standalone Hephaestus does not append its
-legacy role, and unsupported models return no Hephaestus prompt. The
+specialists stay unframed. GPT-6.2 (and GPT-6.3 Astra, routed to the `gpt-6.2`
+preset in `index.ts` until an upstream release ships `gpt-6.3`) standalone
+Hephaestus does not append its legacy role, and unsupported models return no
+Hephaestus prompt. The
 Librarian's date and native core workstation facts come from the runtime.
 Environment injection done by the original plugin *outside* its role factory
 is not part of this renderer. Explicit category lists describe the categories
