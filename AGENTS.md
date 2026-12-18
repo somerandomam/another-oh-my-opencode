@@ -1,6 +1,6 @@
 # another-oh-my-opencode: OmO plugin for OpenCode 2
 
-This repository holds one thing: the OmO plugin for OpenCode 2.4.x. It is built against `@opencode/plugin@2.4.6` and `@opencode/client@2.4.6` and run against OpenCode 2.4.4, 2.4.5 and 2.4.6.
+This repository holds one thing: the OmO plugin for OpenCode 2. It is built against `@opencode/plugin@2.5.1` and `@opencode/client@2.5.1` and run against OpenCode 2.4.4-2.4.6, 2.5.0 and 2.5.1.
 
 It started from a community port of `code-yeongyu/oh-my-openagent` 5.1.4 to OpenCode 2; [`README.md`](README.md) names the source. The monorepo that surrounded the port (the OpenCode 1 plugin, the Codex and Senpi adapters, the core packages, the CLI, the website, their CI) was removed on 2026-12-10 and exists only in git history. For behavior and options read `README.md` first.
 
@@ -75,7 +75,7 @@ bun run typecheck         # tsc --noEmit over src/ and script/ (test files are n
 bun run format            # Biome formatter; `bun run format:check` only reports
 bun run gate:v1-imports   # no @opencode-ai/* (OpenCode 1 SDK) imports
 bun run gate:any          # no `: any`
-bun run gate:deps         # every @opencode/* dependency pinned to exactly 2.4.6
+bun run gate:deps         # every @opencode/* dependency pinned to exactly 2.5.1
 ```
 
 ## COMPATIBILITY SURFACE

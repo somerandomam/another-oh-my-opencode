@@ -40,6 +40,7 @@ const roles = [
   "sisyphus-junior",
 ]
 const models = [
+  "openai/gpt-6.3-astra",
   "openai/gpt-6.2-astra",
   "openai/gpt-6-luna",
   "openai/gpt-5.5",
@@ -676,6 +677,79 @@ describe("adaptHostPrompt", () => {
         expect(adapted).toContain("Role scope: coordinator without direct file-edit tools.")
         expect(adapted).toContain("sisyphus-junior")
       }
+    })
+  })
+
+  describe("#given GPT-6.3 Astra model IDs", () => {
+    const parseModelMeta = (prompt: string) => {
+      const line = prompt.split("\n").find(entry => entry.startsWith("Model: {"))
+      return line ? (JSON.parse(line.slice("Model: ".length)) as Record<string, unknown>) : null
+    }
+    const astra63Cases = [
+      { model: "openai/gpt-6.3-astra", provider: "openai", id: "gpt-6.3-astra" },
+      { model: "openai/gpt-6.3-astra-fast", provider: "openai", id: "gpt-6.3-astra-fast" },
+      { model: "openai/gpt-6-3-astra", provider: "openai", id: "gpt-6-3-astra" },
+      { model: "openai/gpt-63-astra", provider: "openai", id: "gpt-63-astra" },
+      {
+        model: "chatgpt-subscription/gpt-6.3-astra",
+        provider: "chatgpt-subscription",
+        id: "gpt-6.3-astra",
+      },
+      { model: "gpt-6.3-astra", provider: "", id: "gpt-6.3-astra" },
+    ]
+
+    test("#when rendered across all roles #then each role matches the gpt-6.2-astra artifact byte for byte outside its own model ID", () => {
+      for (const { model, provider, id } of astra63Cases) {
+        const target62 = provider ? `${provider}/gpt-6.2-astra` : "gpt-6.2-astra"
+        const legacy60 = provider ? `${provider}/gpt-6-astra` : "gpt-6-astra"
+        const actualMeta = `Model: ${JSON.stringify({ provider, id, preset: "gpt-6.2" })}`
+        const targetMeta = `Model: ${JSON.stringify({ provider, id: "gpt-6.2-astra", preset: "gpt-6.2" })}`
+        for (const role of roles) {
+          // given
+          const original63 = renderOriginalPrompt(role, model, { ...full, categories: [] })
+          const original62 = renderOriginalPrompt(role, target62, { ...full, categories: [] })
+
+          // when
+          expect(original63).toBeDefined()
+          expect(original62).toBeDefined()
+          const adapted63 = adaptHostPrompt(original63!, full, role)
+          const adapted62 = adaptHostPrompt(original62!, full, role)
+
+          // then
+          if (["sisyphus", "hephaestus", "atlas", "sisyphus-junior"].includes(role)) {
+            expect(parseModelMeta(adapted63)).toEqual({ provider, id, preset: "gpt-6.2" })
+            const original60 = renderOriginalPrompt(role, legacy60, { ...full, categories: [] })!
+            expect(adapted63.replace(actualMeta, () => targetMeta)).not.toBe(
+              adaptHostPrompt(original60, full, role),
+            )
+          }
+          expect(adapted63.replace(actualMeta, () => targetMeta)).toBe(adapted62)
+        }
+      }
+    })
+
+    test("#when non-Astra or older GPT-6 IDs are rendered #then their preset resolution stays unchanged", () => {
+      // given / when
+      const sol63 = renderOriginalPrompt("sisyphus", "openai/gpt-6.3-sol", {
+        ...full,
+        categories: [],
+      })!
+      const astra60 = renderOriginalPrompt("sisyphus", "openai/gpt-6-astra", {
+        ...full,
+        categories: [],
+      })!
+
+      // then
+      expect(parseModelMeta(sol63)).toEqual({
+        provider: "openai",
+        id: "gpt-6.3-sol",
+        preset: "gpt-6-astra",
+      })
+      expect(parseModelMeta(astra60)).toEqual({
+        provider: "openai",
+        id: "gpt-6-astra",
+        preset: "gpt-6-astra",
+      })
     })
   })
 

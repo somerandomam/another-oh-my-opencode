@@ -1,6 +1,6 @@
 # another-oh-my-opencode
 
-OmO plugin for OpenCode 2.4.4-2.4.6, based on [fazulfi/omo-v2](https://github.com/fazulfi/omo-v2/tree/port/v2). Which is a fork of [code-yeongyu/oh-my-openagent](https://github.com/code-yeongyu/oh-my-openagent) (base d1317056, v5.1.4)
+OmO plugin for OpenCode 2.4.4-2.5.1, based on [fazulfi/omo-v2](https://github.com/fazulfi/omo-v2/tree/port/v2). Which is a fork of [code-yeongyu/oh-my-openagent](https://github.com/code-yeongyu/oh-my-openagent) (base d1317056, v5.1.4)
 
 ## What it provides
 

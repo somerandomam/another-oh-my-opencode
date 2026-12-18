@@ -1,6 +1,6 @@
 {
   "name": "dirty-tilde-fixture",
   "dependencies": {
-    "@opencode/plugin": "~2.4.6"
+    "@opencode/plugin": "~2.5.1"
   }
 }

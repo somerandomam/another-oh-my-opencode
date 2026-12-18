@@ -70,5 +70,8 @@ describe("registerAgents", () => {
     const current = await registeredLookerDescription("2.4.6")
     expect(current).toMatch(/audio/i)
     expect(current).toMatch(/video/i)
+    const latest = await registeredLookerDescription("2.5.1")
+    expect(latest).toMatch(/audio/i)
+    expect(latest).toMatch(/video/i)
   })
 })
