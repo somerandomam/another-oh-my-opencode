@@ -3,8 +3,10 @@ import { Agent } from "@opencode/plugin"
 import { readOnlyExtras, registerAgents } from "./agents"
 import type { AgentEditor } from "@opencode/plugin/promise/agent"
 
-async function registeredLookerDescription(version: string): Promise<string | undefined> {
-  let description: string | undefined
+type RegisteredAgent = NonNullable<ReturnType<AgentEditor["get"]>>
+
+async function registeredAgents(version: string): Promise<Map<string, RegisteredAgent>> {
+  const catalog = new Map<string, RegisteredAgent>()
   const noopRegistration = { dispose: async () => {} }
   const ctx = {
     app: { version },
@@ -16,8 +18,7 @@ async function registeredLookerDescription(version: string): Promise<string | un
         callback({
           get: () => undefined,
           update: (id, change) => {
-            if (id !== "multimodal-looker") return
-            const agent: NonNullable<ReturnType<AgentEditor["get"]>> = {
+            const agent: RegisteredAgent = {
               id: Agent.ID.make(id),
               name: Agent.Name.make(id),
               mode: "all",
@@ -26,7 +27,7 @@ async function registeredLookerDescription(version: string): Promise<string | un
               permissions: [],
             }
             change(agent)
-            description = agent.description
+            catalog.set(id, agent)
           },
           default: () => {},
         })
@@ -39,7 +40,11 @@ async function registeredLookerDescription(version: string): Promise<string | un
   }
   const cleanup = await Reflect.apply(registerAgents, undefined, [ctx])
   await cleanup()
-  return description
+  return catalog
+}
+
+async function registeredLookerDescription(version: string): Promise<string | undefined> {
+  return (await registeredAgents(version)).get("multimodal-looker")?.description
 }
 
 describe("readOnlyExtras", () => {
@@ -73,5 +78,23 @@ describe("registerAgents", () => {
     const latest = await registeredLookerDescription("2.5.1")
     expect(latest).toMatch(/audio/i)
     expect(latest).toMatch(/video/i)
+    const current264 = await registeredLookerDescription("2.6.4")
+    expect(current264).toMatch(/audio/i)
+    expect(current264).toMatch(/video/i)
+  })
+
+  test("#given OpenCode 2.6+ cross-session tools #when agents are registered #then sisyphus-junior denies subagent and cross-session delegation while primary sisyphus keeps host defaults", async () => {
+    // given / when
+    const catalog = await registeredAgents("2.6.4")
+    const junior = catalog.get("sisyphus-junior")
+    const sisyphus = catalog.get("sisyphus")
+
+    // then
+    expect(junior?.permissions).toEqual([
+      { action: "subagent", resource: "*", effect: "deny" },
+      { action: "opencode_session_create", resource: "*", effect: "deny" },
+      { action: "opencode_session_prompt", resource: "*", effect: "deny" },
+    ])
+    expect(sisyphus?.permissions).toEqual([])
   })
 })

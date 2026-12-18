@@ -552,6 +552,7 @@ describe("preset request receipts", () => {
           return {
             id: sessionID,
             ...(sessionID.startsWith("child-") ? { parentID: "one" } : {}),
+            ...(sessionID.startsWith("grandchild-") ? { parentID: "child-1" } : {}),
             ...(options.agentless ? {} : { agent: "oracle" }),
             ...(options.sessionLocation
               ? { location: { directory: options.sessionLocation } }
@@ -1206,5 +1207,32 @@ describe("preset request receipts", () => {
     } finally {
       warn.mockRestore()
     }
+  })
+
+  test("#given a depth-2 subagent hierarchy (root -> child -> grandchild) in OpenCode 2.6+ #when root applies a preset, grandchild prompts, and root clears #then grandchild inherits root preset and cleans up with the family", async () => {
+    // given
+    const switched: ModelRef[] = []
+    const s = await server(new Map(), {
+      switchModel: async model => {
+        switched.push(model)
+      },
+    })
+
+    // when
+    await s.call("apply", "apply-root", "one", "fast")
+    expect((await s.call("list", undefined, "grandchild-1")).selected).toBe("fast")
+    await expect(s.call("apply", "apply-grandchild", "grandchild-1", "fast")).rejects.toThrow(
+      "Select a preset from the parent session",
+    )
+    await s.prompt("grandchild-1")
+
+    // then
+    expect(s.data.has("preset-applied:grandchild-1")).toBe(true)
+    expect(s.data.get('preset-applied-child:"one":"grandchild-1"')).toBe(1)
+    expect(switched.at(-1)).toEqual({ ...gpt, variant: "default" })
+
+    await s.call("clear", "clear-root", "one")
+    expect(s.data.has("preset-applied:grandchild-1")).toBe(false)
+    expect(s.data.has('preset-applied-child:"one":"grandchild-1"')).toBe(false)
   })
 })
