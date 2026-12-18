@@ -1,5 +1,0 @@
-{
-  "extends": "../tsconfig.json",
-  "compilerOptions": { "emitDeclarationOnly": true, "noEmitOnError": true },
-  "include": ["../packages/omo-opencode/src/v2/index.ts"]
-}

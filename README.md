@@ -1,6 +1,6 @@
 # another-oh-my-opencode
 
-OmO plugin for OpenCode 2.4.4, 2.4.5 and 2.4.6, based on [fazulfi/omo-v2](https://github.com/fazulfi/omo-v2/tree/port/v2). Which is a fork of [code-yeongyu/oh-my-openagent](https://github.com/code-yeongyu/oh-my-openagent) (base d1317056, v5.1.4)
+OmO plugin for OpenCode 2.4.4-2.4.6, based on [fazulfi/omo-v2](https://github.com/fazulfi/omo-v2/tree/port/v2). Which is a fork of [code-yeongyu/oh-my-openagent](https://github.com/code-yeongyu/oh-my-openagent) (base d1317056, v5.1.4)
 
 ## What it provides
 
@@ -18,7 +18,7 @@ From the repository root, using Bun 1.3.14:
 
 ```sh
 bun install --frozen-lockfile --ignore-scripts
-bun run build:v2
+bun run build
 ```
 
 Add the absolute path to the built plugin directory to the `plugins` list in your OpenCode config, keeping any existing entries:
@@ -94,10 +94,12 @@ Keys are agent IDs; values use `provider/model` or `provider/model#variant`. Inc
 ## Development
 
 ```sh
-bun run test:v2            # unit tests of the port (packages/omo-opencode/src/v2)
-bun run typecheck:v2:tui   # TUI entry typecheck
+bun run test        # unit tests, next to the sources in src/
+bun run typecheck   # server and TUI sources
+bun run format      # Biome; format:check only reports
+bun run gate:v1-imports && bun run gate:any && bun run gate:deps   # static gates
 ```
 
-`bun run test:v2` uses `bunfig.v2.toml` and needs nothing but the install above. The root `bun test` belongs to the upstream monorepo and additionally needs the vendored lsp-daemon build (`bun run build:lsp-daemon`).
+All of them need nothing but the install above. The sources live in `src/`: `index.ts` is the server entry and `tui-entry.ts` the TUI entry. `bun run build` bundles both and stages the loadable package in `dist/opencode-plugin`.
 
 [License](LICENSE.md) · [Third-party notices](THIRD-PARTY-NOTICES.md)
