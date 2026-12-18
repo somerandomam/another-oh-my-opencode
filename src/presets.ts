@@ -15,6 +15,7 @@ import {
   presetChildAppliedPrefix,
   presetReceipts,
   PresetRejection,
+  resolvePresetRootSession,
   withPresetSession,
 } from "./preset-receipts"
 
@@ -256,16 +257,8 @@ export async function registerPresets(ctx: Plugin.Context): Promise<() => Promis
     "omo-model-presets.json",
   )
   const config = () => readPresetConfig(path)
-  async function root(id: string) {
-    let session = await ctx.session.get({ sessionID: id })
-    const seen = new Set<string>()
-    while (session.parentID && !session.fork) {
-      if (seen.has(session.id)) throw new Error("Cyclic session ancestry")
-      seen.add(session.id)
-      session = await ctx.session.get({ sessionID: session.parentID })
-    }
-    return session
-  }
+  const root = (id: string) =>
+    resolvePresetRootSession(sessionID => ctx.session.get({ sessionID }), id)
   type SessionContextRef = {
     readonly agent?: string
     readonly location?: { readonly directory: string }

@@ -37,15 +37,51 @@ export function parsePresetChildAppliedKey(
   }
 }
 
-function isNotFoundError(error: unknown, expectedID: string): boolean {
+/**
+ * Pre-2.6 hosts reject `ctx.session.get` with Effect's `Session.NotFoundError`; 2.6+ Promise
+ * plugins translate it to protocol `SessionNotFoundError`.
+ */
+export function isSessionNotFoundTag(error: unknown): error is {
+  readonly _tag: "Session.NotFoundError" | "SessionNotFoundError"
+  readonly sessionID?: unknown
+} {
   return (
     typeof error === "object" &&
     error !== null &&
     "_tag" in error &&
-    (error._tag === "Session.NotFoundError" || error._tag === "SessionNotFoundError") &&
-    "sessionID" in error &&
-    error.sessionID === expectedID
+    (error._tag === "Session.NotFoundError" || error._tag === "SessionNotFoundError")
   )
+}
+
+export function isSessionNotFoundFor(error: unknown, expectedID: string): boolean {
+  return isSessionNotFoundTag(error) && error.sessionID === expectedID
+}
+
+export interface SessionHierarchyNode {
+  readonly id: string
+  readonly parentID?: string
+  readonly fork?: unknown
+}
+
+/**
+ * Walks non-fork parent links (including multi-level subagent trees in OpenCode 2.6+) to the
+ * root session. `onQuery` lets callers track which ancestor lookup was in flight if it fails.
+ */
+export async function resolvePresetRootSession<S extends SessionHierarchyNode>(
+  getSession: (sessionID: string) => Promise<S>,
+  id: string,
+  onQuery?: (queriedID: string) => void,
+): Promise<S> {
+  onQuery?.(id)
+  let session = await getSession(id)
+  const seen = new Set<string>()
+  while (session.parentID && !session.fork) {
+    if (seen.has(session.id)) throw new Error("Cyclic session ancestry")
+    seen.add(session.id)
+    onQuery?.(session.parentID)
+    session = await getSession(session.parentID)
+  }
+  return session
 }
 
 const completedMigrations = new WeakSet<object>()
@@ -105,17 +141,16 @@ export async function ensurePresetChildAppliedIndex(
         if (!rootID) {
           let queriedID = childID
           try {
-            let session = await ctx.session.get({ sessionID: queriedID })
-            const seen = new Set<string>()
-            while (session.parentID && !session.fork) {
-              if (seen.has(session.id)) throw new Error("Cyclic session ancestry")
-              seen.add(session.id)
-              queriedID = session.parentID
-              session = await ctx.session.get({ sessionID: queriedID })
-            }
+            const session = await resolvePresetRootSession(
+              sessionID => ctx.session.get({ sessionID }),
+              childID,
+              id => {
+                queriedID = id
+              },
+            )
             if (session.id !== childID) rootID = session.id
           } catch (error) {
-            if (isNotFoundError(error, queriedID)) {
+            if (isSessionNotFoundFor(error, queriedID)) {
               if (
                 queriedID !== childID &&
                 "remove" in ctx.storage &&

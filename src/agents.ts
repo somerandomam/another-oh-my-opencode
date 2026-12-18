@@ -183,7 +183,11 @@ export async function registerAgents(ctx: Plugin.Context): Promise<() => Promise
             ...guardedReads,
           )
         } else if (role.id === "sisyphus-junior") {
-          agent.permissions.push({ action: "subagent", resource: "*", effect: "deny" })
+          agent.permissions.push(
+            { action: "subagent", resource: "*", effect: "deny" },
+            { action: "opencode_session_create", resource: "*", effect: "deny" },
+            { action: "opencode_session_prompt", resource: "*", effect: "deny" },
+          )
         }
       })
       // Sisyphus is the OmO entry point. Without this a fresh install answers as the native

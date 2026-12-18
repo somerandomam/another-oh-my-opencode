@@ -3,6 +3,8 @@ import type { Plugin } from "@opencode/plugin"
 
 import {
   ensurePresetChildAppliedIndex,
+  isSessionNotFoundFor,
+  isSessionNotFoundTag,
   parsePresetChildAppliedKey,
   presetChildAppliedKey,
   presetChildAppliedPrefix,
@@ -109,14 +111,9 @@ async function catchUp(ctx: Plugin.Context, signal: AbortSignal) {
     try {
       await ctx.session.get({ sessionID })
     } catch (error) {
-      // The in-process session domain and HTTP client use different tags for the same lookup.
-      if (
-        typeof error === "object" &&
-        error !== null &&
-        "_tag" in error &&
-        (error._tag === "Session.NotFoundError" || error._tag === "SessionNotFoundError")
-      ) {
-        if ("sessionID" in error && error.sessionID === sessionID)
+      // Pre-2.6 Effect hosts and 2.6+ Promise plugins use different tags for missing sessions.
+      if (isSessionNotFoundTag(error)) {
+        if (isSessionNotFoundFor(error, sessionID))
           await removeState(ctx, sessionID, signal, childIndexByChild.get(sessionID))
       } else incomplete ??= error
     }

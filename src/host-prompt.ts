@@ -100,14 +100,21 @@ export async function registerRolePrompts(
     const token = marker(request.agent)
     if (!request.system.some(part => part.text.includes(token))) return
     const location = { directory: ctx.location.directory }
-    const catalog = (await ctx.agent.list({ location })).data
+    const catalogPending = ctx.agent.list({ location })
+    const skillsPending = (async () => ctx.skill.list({ location }))().then(
+      result => ({ ok: true as const, data: result.data }),
+      (error: unknown) => ({ ok: false as const, error }),
+    )
+    const catalog = (await catalogPending).data
     if (catalog.find(a => a.id === request.agent)?.system !== token) return
+    const skillsOutcome = await skillsPending
+    if (!skillsOutcome.ok) throw skillsOutcome.error
+    const registeredSkills = skillsOutcome.data
     const agents = eligibleChildren(request.tools.subagent?.description, catalog)
     // The host can offer subagent to a caller with no eligible child; every call would be
     // denied, so the workflow is rendered as it is for a request without child dispatch.
     const stranded = request.tools.subagent !== undefined && agents.length === 0
     const tools = Object.keys(request.tools).filter(tool => tool !== "subagent" || !stranded)
-    const registeredSkills = (await ctx.skill.list({ location })).data
     const skills = registeredSkills.map(skill => String(skill.id))
     // An orchestration prompt names a child to implement; only a child that can change files qualifies.
     const executors = agents.filter(id =>

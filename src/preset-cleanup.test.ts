@@ -383,4 +383,46 @@ describe("preset cleanup retries", () => {
       await stop()
     }
   })
+
+  test("#given OpenCode 2.6+ SessionNotFoundError from the Promise adapter #when catchUp sweeps deleted and mismatched sessions #then only matching deleted sessions are reclaimed", async () => {
+    // given
+    const seen = new Set<string>()
+    const f = fixture(
+      [receipt("gone-264", "r1"), "preset:gone-264", "preset:mismatch-264"],
+      async id => {
+        seen.add(id)
+        throw Object.assign(new Error(`Session not found: ${id}`), {
+          _tag: "SessionNotFoundError" as const,
+          sessionID: id === "gone-264" ? id : "other-session",
+        })
+      },
+      async function* (signal) {
+        await untilAborted(signal)
+      },
+    )
+
+    // when
+    const stop = f.start()
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const deadline = Date.now() + 2000
+        const check = () => {
+          if (
+            seen.size === 2 &&
+            !f.keys.has("preset:gone-264") &&
+            !f.keys.has(receipt("gone-264", "r1"))
+          )
+            resolve()
+          else if (Date.now() > deadline) reject(new Error("2.6+ sweep did not finish"))
+          else setTimeout(check, 5)
+        }
+        check()
+      })
+
+      // then
+      expect([...f.keys]).toEqual(["preset:mismatch-264"])
+    } finally {
+      await stop()
+    }
+  })
 })
