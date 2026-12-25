@@ -1,7 +1,7 @@
 {
   "name": "another-oh-my-opencode",
   "private": true,
-  "version": "5.1.4",
+  "version": "2.6.7",
   "description": "OmO plugin for OpenCode 2 with native subagents.",
   "type": "module",
   "main": "./dist/index.js",
@@ -37,14 +37,14 @@
   "author": "YeonGyu-Kim",
   "license": "SUL-1.0",
   "dependencies": {
-    "@opencode/client": "2.6.4",
-    "@opencode/plugin": "2.6.4",
+    "@opencode/client": "2.6.7",
+    "@opencode/plugin": "2.6.7",
     "@opentui/solid": "0.9.18",
     "zod": "^4.6.5"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
-    "@opencode/theme": "2.6.4",
+    "@opencode/theme": "2.6.7",
     "@opentui/core": "0.9.18",
     "bun-types": "1.4.2",
     "typescript": "^7.0.2"

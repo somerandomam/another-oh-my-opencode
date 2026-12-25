@@ -1,5 +1,5 @@
 # Gate: deps must not use @opencode-ai/* (V1 line); every @opencode/* dep
-# must be pinned EXACTLY to 2.6.4.
+# and the plugin package version must be pinned EXACTLY to 2.6.7.
 # Usage: pwsh script/gate-deps.ps1 [-Target src/]
 param([string]$Target = "src/")
 $root = Split-Path -Parent $PSScriptRoot
@@ -11,6 +11,10 @@ $pkgFiles = Get-ChildItem -Path $Target -Recurse -File -Filter package.json |
 if (-not $PSBoundParameters.ContainsKey("Target")) { $pkgFiles = @((Get-Item package.json)) + @($pkgFiles) }
 foreach ($pj in $pkgFiles) {
   $p = Get-Content $pj.FullName -Raw | ConvertFrom-Json
+  if ($p.name -eq "another-oh-my-opencode" -and $p.version -ne "2.6.7") {
+    Write-Error "$($pj.FullName): package version must be exact 2.6.7, found $($p.version)"
+    $fail = $true
+  }
   foreach ($sec in @("dependencies", "devDependencies", "peerDependencies", "optionalDependencies")) {
     $d = $p.$sec
     if ($null -eq $d) { continue }
@@ -20,8 +24,8 @@ foreach ($pj in $pkgFiles) {
         Write-Error "$($pj.FullName): forbidden V1 dep $k@$v"
         $fail = $true
       }
-      if ($k -like "@opencode/*" -and $v -ne "2.6.4") {
-        Write-Error "$($pj.FullName): $k must be exact 2.6.4, found $v"
+      if ($k -like "@opencode/*" -and $v -ne "2.6.7") {
+        Write-Error "$($pj.FullName): $k must be exact 2.6.7, found $v"
         $fail = $true
       }
     }

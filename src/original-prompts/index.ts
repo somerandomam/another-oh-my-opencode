@@ -1,7 +1,7 @@
 import {
   buildNativeAgentPrompt,
-  withRefusalRule,
   isHephaestusSupportedModel,
+  withRefusalRule,
 } from "./native.generated.js"
 import {
   buildDefaultSisyphusPrompt,
@@ -9,10 +9,10 @@ import {
   buildHephaestusPrompt,
   categorizeTools2,
   data,
-  isGptModel,
   isGpt5_5Model,
   isGpt5_6Model,
   isGpt6Model,
+  isGptModel,
   isKimiK2CodeModel,
   librarianPrompt,
 } from "./roles.generated.js"
@@ -23,6 +23,12 @@ export interface OriginalPromptContext {
   skills?: readonly string[]
   categories?: readonly string[]
   readsAudioVideo?: boolean
+}
+
+interface HostModelRoute {
+  routeId: string
+  preset: string
+  labelSwap?: readonly [from: string, to: string]
 }
 
 // Upstream native presets gate rules on OpenCode 1 and Senpi tool IDs; host-prompt-adapter maps rendered names back.
@@ -47,11 +53,61 @@ function nativeFrameTools(tools: readonly string[]): string[] {
   ]
 }
 
-// Route GPT-6.3 Astra IDs to the standalone gpt-6.2 preset and GPT-6 role variants until an upstream tarball ships gpt-6.3.
-function isGpt63AstraModel(model: string): boolean {
-  return /(?:^|[/@:._-])gpt[._-]?6(?:[._-]3|3)[._-]astra(?:$|[/@:._-])/i.test(
-    model.trim().replace(/\s+/g, "-"),
-  )
+// Canonicalize matched model IDs (including space-separated or nested-slash forms such as
+// "GPT 6.3 Astra" or "gpt-6.3-astra/fast", plus OpenCode 2.6.7 IDs lacking direct upstream regexes)
+// before role/Hephaestus variant selection, then restore the caller's exact ID in Model metadata.
+function resolveHostModelRoute(id: string): HostModelRoute | undefined {
+  const normalized = id.trim().toLowerCase().replace(/\s+/g, "-")
+  if (!normalized) return undefined
+
+  if (
+    /(?:^|[/@:._-])gpt[._-]?6(?:[._-]3|3)[._-]astra(?:$|[/@:._-])/.test(normalized) ||
+    /^(?:[^/]+[/@.])?gpt[._-]?6(?:[._-]3|3)$/.test(normalized)
+  ) {
+    return { routeId: "gpt-6.3-astra", preset: "gpt-6.3" }
+  }
+  if (
+    /(?:^|[/@:._-])gpt[._-]?6(?:[._-]2|2)[._-](?:astra|sol)(?:$|[/@:._-])/.test(normalized) ||
+    /^(?:[^/]+[/@.])?gpt[._-]?6(?:[._-]2|2)$/.test(normalized)
+  ) {
+    return { routeId: "gpt-6.2-astra", preset: "gpt-6.2" }
+  }
+  if (/(?:^|[/@:._-])gpt[._-]?6[._-]astra(?:$|[/@:._-])/.test(normalized)) {
+    return { routeId: "gpt-6-astra", preset: "gpt-6-astra" }
+  }
+  if (
+    /(?:^|[/@:._-])gpt[._-]?6(?:[._-]\d+|\d)?[._-](?:astra|sol|luna|terra|cyber)(?:$|[/@:._-])/.test(
+      normalized,
+    ) ||
+    /^(?:[^/]+[/@.])?gpt[._-]?6$/.test(normalized)
+  ) {
+    return { routeId: "gpt-6-sol", preset: "gpt-6-astra" }
+  }
+  if (normalized.includes("opus-5-6") || normalized.includes("opus-5.6")) {
+    return { routeId: "claude-opus-5-6", preset: "claude-opus-5-6" }
+  }
+  if (normalized.includes("sonnet-5-6") || normalized.includes("sonnet-5.6")) {
+    return { routeId: "claude-sonnet-5-5", preset: "claude-sonnet-5-5" }
+  }
+  if (/(?:^|[/@:._-])gemini[._-](?:4[._-])?helium(?:$|[/@:._-])/.test(normalized)) {
+    return {
+      routeId: "gemini-4-argon",
+      preset: "gemini-4-argon",
+      labelSwap: ["running on Gemini 4 Argon", "running on Gemini Helium"],
+    }
+  }
+  const gemini4Tier = /(?:^|[/@:._-])gemini[._-]?4[._-](hydrogen|neon|carbon)(?:$|[/@:._-])/.exec(
+    normalized,
+  )?.[1]
+  if (gemini4Tier) {
+    const tierLabel = gemini4Tier[0].toUpperCase() + gemini4Tier.slice(1)
+    return {
+      routeId: "gemini-4-argon",
+      preset: "gemini-4-argon",
+      labelSwap: ["running on Gemini 4 Argon", "running on Gemini 4 " + tierLabel],
+    }
+  }
+  return undefined
 }
 
 export function renderOriginalPrompt(
@@ -59,18 +115,23 @@ export function renderOriginalPrompt(
   model: string,
   context: OriginalPromptContext,
 ): string | undefined {
-  const astra63 = isGpt63AstraModel(model)
   const slash = model.indexOf("/")
   const provider = slash === -1 ? "" : model.slice(0, slash)
   const id = slash === -1 ? model : model.slice(slash + 1)
-  const routeModel = astra63 ? (provider ? `${provider}/gpt-6.2-astra` : "gpt-6.2-astra") : model
+  const route = resolveHostModelRoute(id)
+  const routeModel = route ? (provider ? `${provider}/${route.routeId}` : route.routeId) : model
   const frameTools = nativeFrameTools(context.tools)
   const core = (body: string, restriction?: "hephaestus") => {
-    const rendered = buildNativeAgentPrompt(routeModel, body, frameTools, restriction)
-    if (!astra63 || !model) return rendered
-    const routedIdentity = `Model: ${JSON.stringify({ provider, id: "gpt-6.2-astra", preset: "gpt-6.2" })}`
-    const actualIdentity = `Model: ${JSON.stringify({ provider, id, preset: "gpt-6.2" })}`
-    return rendered.replace(routedIdentity, () => actualIdentity)
+    let rendered = buildNativeAgentPrompt(routeModel, body, frameTools, restriction)
+    if (!route || !model) return rendered
+    const routedIdentity = `Model: ${JSON.stringify({ provider, id: route.routeId, preset: route.preset })}`
+    const actualIdentity = `Model: ${JSON.stringify({ provider, id, preset: route.preset })}`
+    rendered = rendered.replace(routedIdentity, () => actualIdentity)
+    if (route.labelSwap) {
+      const [from, to] = route.labelSwap
+      rendered = rendered.replace(from, () => to)
+    }
+    return rendered
   }
   switch (role) {
     case "explore":
