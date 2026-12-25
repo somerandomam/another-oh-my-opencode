@@ -1,10 +1,10 @@
 # another-oh-my-opencode
 
-OmO plugin for OpenCode 2.4.4-2.6.4, based on [fazulfi/omo-v2](https://github.com/fazulfi/omo-v2/tree/port/v2). Which is a fork of [code-yeongyu/oh-my-openagent](https://github.com/code-yeongyu/oh-my-openagent) (base d1317056, v5.1.4)
+OmO plugin for OpenCode 2.4.4-2.6.7, based on [fazulfi/omo-v2](https://github.com/fazulfi/omo-v2/tree/port/v2). Which is a fork of [code-yeongyu/oh-my-openagent](https://github.com/code-yeongyu/oh-my-openagent) (base d1317056, v5.1.4)
 
 ## What it provides
 
-- The eleven OmO roles as native OpenCode 2 agents: Sisyphus, Hephaestus, Atlas and Prometheus as primary agents; Oracle, Librarian, Explore, Multimodal Looker, Metis, Momus and Sisyphus-Junior as subagents. Their prompts come from oh-my-opencode 5.1.101, selected per model and adapted to the tools and agents each request actually offers.
+- The eleven OmO roles as native OpenCode 2 agents: Sisyphus, Hephaestus, Atlas and Prometheus as primary agents; Oracle, Librarian, Explore, Multimodal Looker, Metis, Momus and Sisyphus-Junior as subagents. Their role prompts come from oh-my-opencode 5.1.101 and their per-model frames from oh-my-opencode 5.1.193, selected per model and adapted to the tools and agents each request actually offers.
 - Delegation through the native `subagent` tool. Child results arrive asynchronously from the host. Atlas exists to hand plan tasks to children that implement them. In a request that gives it no such child, because the `subagent` tool is not offered (for example when the agent's permissions deny it) or reaches only agents that cannot change files, such as Oracle, Atlas gets a prompt for carrying out the plan itself, the same for every model, instead of its orchestration prompt; the read-only agents it can still call are named there as agents to consult. That prompt forbids looking for a reviewer by other means, such as another agent started from the shell: a Final Verification Wave gate that demands a review independent of the author, with nobody to give it, stays open and is reported, and the plan is not declared complete. Whether a child can change files is read from its permission rules the way OpenCode reads them (the `edit` action); example calls in a prompt go to the same child its text names for implementation, which is Sisyphus-Junior only when Junior can change files. When no child can, Sisyphus and Hephaestus are told to implement themselves, and the parts of their prompts about handing work or fixes to a child are reduced to follow-up questions.
 - Prometheus as a closed planning agent with one write tool, `omo_plan_write`, limited to `.omo/plans/*.md` and `.omo/drafts/*.md`, plus the `ulw-plan` skill.
 - Session presets that map roles to models.
@@ -102,4 +102,4 @@ bun run gate:v1-imports && bun run gate:any && bun run gate:deps   # static gate
 
 All of them need nothing but the install above. The sources live in `src/`: `index.ts` is the server entry and `tui-entry.ts` the TUI entry. `bun run build` bundles both and stages the loadable package in `dist/opencode-plugin`.
 
-[License](LICENSE.md) · [Third-party notices](THIRD-PARTY-NOTICES.md)
+[Version history](VERSION.md) · [License](LICENSE.md) · [Third-party notices](THIRD-PARTY-NOTICES.md)

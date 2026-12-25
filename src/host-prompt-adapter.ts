@@ -154,10 +154,9 @@ export function adaptHostPrompt(source: string, inventory: Inventory, role?: str
   const cancel = has("cancel")
   const tracksWork =
     role === "atlas" || role === "sisyphus" || role === "hephaestus" || role === "sisyphus-junior"
-  const preCleaned =
-    !child && role === "metis"
-      ? source.replace(/<Anti_Duplication>[\s\S]*?<\/Anti_Duplication>\s*(?:---\s*)?/, "")
-      : source
+  const preCleaned = !child
+    ? source.replace(/<Anti_Duplication>[\s\S]*?<\/Anti_Duplication>\s*(?:---\s*)?/, "")
+    : source
   const roleSource = adaptOrchestrationSections(
     role === "multimodal-looker"
       ? adaptMedia(preCleaned, has("read"), inventory.readsAudioVideo === true)
@@ -172,7 +171,7 @@ export function adaptHostPrompt(source: string, inventory: Inventory, role?: str
       ? roleSource
       : roleSource.replace(
           /^### Plan Agent Dependency[^\n]*\n[\s\S]*?(?=^### |(?![\s\S]))/m,
-          "### Multi-step planning prerequisite\n\nFor a trivial single-file change proceed directly. For anything else, prepare a structured local plan BEFORE implementation, including dependencies and opportunities for parallel work. Resolve ambiguity with the user rather than guessing. No planning agent is eligible for child dispatch here. For a dedicated planning-only workflow, the user can select the Prometheus primary agent if registered. Do not invent an independent review.\n\n",
+          "### Multi-step planning prerequisite\n\nProceed directly when the action, scope, success criteria, and verification are already clear, even if the work takes several steps (such as an edit followed by its test); step count alone is not a reason to pause for a plan. For ambiguous requirements, architecture or data-model choices, consumer-contract risks, or multi-track work, prepare a structured local plan BEFORE implementation, including dependencies and opportunities for parallel work. Resolve ambiguity with the user rather than guessing. No planning agent is eligible for child dispatch here. For a dedicated planning-only workflow, the user can select the Prometheus primary agent if registered. Do not invent an independent review.\n\n",
         )
   const compatible = planning
     .split("\n")
@@ -290,6 +289,9 @@ export function adaptHostPrompt(source: string, inventory: Inventory, role?: str
       "Creating a requested checklist is not permission to implement its items.",
     )
     // Without a todo tool a quoted tool name reads as something to call; say what to do instead.
+    .replace(/\bin the todo tool\b/g, todo ? "in todowrite" : "in a checklist in your response")
+    .replace(/\bBatch todo calls\b/g, todo ? "Batch todowrite calls" : "Update your checklist")
+    .replace(/\bon todo alone\b/g, todo ? "on todowrite alone" : "on the checklist alone")
     .replace(/\bcall `(?:TodoWrite|todowrite|todo_write)`/gi, match =>
       todo ? match : "write a task checklist in your response",
     )
@@ -311,7 +313,14 @@ export function adaptHostPrompt(source: string, inventory: Inventory, role?: str
     text = text.replace(/`bash`/g, "`shell`").replace(/\b(via|through) bash\b/g, "$1 shell")
   }
   if (has("execute") && !has("eval")) {
-    text = text.replace(/`eval`/g, "`execute`")
+    text = text
+      .replace(/`eval`/g, "`execute`")
+      .replace(/\b(inside|in) eval\b/g, "$1 `execute`")
+      .replace(/\btool\.([a-z_]+|<name>)\(/g, "tools.$1(")
+      .replace(/`parallel\(thunks\)`/g, "`Promise.allSettled([...])`")
+      .replace(/\bparallel\s*\(\s*thunks\s*\)/g, "Promise.allSettled([...])")
+      .replace(/with the runtime's parallel helper/g, "with `Promise.allSettled([...])`")
+      .replace(/\bReduce in the kernel\b/g, "Reduce in the script")
   }
   // Apply the stranded-primary pass once, after all contextual section and call adaptations.
   if (!child && (role === "sisyphus" || role === "hephaestus"))

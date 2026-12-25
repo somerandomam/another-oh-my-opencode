@@ -1,7 +1,7 @@
 {
   "name": "clean-fixture",
   "dependencies": {
-    "@opencode/plugin": "2.6.4",
-    "@opencode/client": "2.6.4"
+    "@opencode/plugin": "2.6.7",
+    "@opencode/client": "2.6.7"
   }
 }

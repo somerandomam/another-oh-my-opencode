@@ -81,11 +81,14 @@ describe("registerAgents", () => {
     const current264 = await registeredLookerDescription("2.6.4")
     expect(current264).toMatch(/audio/i)
     expect(current264).toMatch(/video/i)
+    const current267 = await registeredLookerDescription("2.6.7")
+    expect(current267).toMatch(/audio/i)
+    expect(current267).toMatch(/video/i)
   })
 
   test("#given OpenCode 2.6+ cross-session tools #when agents are registered #then sisyphus-junior denies subagent and cross-session delegation while primary sisyphus keeps host defaults", async () => {
     // given / when
-    const catalog = await registeredAgents("2.6.4")
+    const catalog = await registeredAgents("2.6.7")
     const junior = catalog.get("sisyphus-junior")
     const sisyphus = catalog.get("sisyphus")
 

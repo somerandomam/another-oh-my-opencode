@@ -2,7 +2,7 @@
 // host does not have: category-keyed dispatch, the boulder completion hook, the todo
 // continuation hook and the /ulw-execute notepad scaffold. Word swaps cannot make those
 // sections true, so each is replaced as a unit, keyed on its upstream heading or tag.
-// Input is the pinned 5.1.101 prompt text before call translation (original-prompts/README.md).
+// Input is the pinned 5.1.101 role text and 5.1.193 model frame before call translation (original-prompts/README.md).
 
 import { atlasAlone } from "./host-prompt-atlas-alone"
 
@@ -350,6 +350,7 @@ export function adaptModelFrame(source: string, inventory: Inventory): string {
           ].join(" ")
     out = out
       .replace(/\n## Asynchronous Work\n\n[\s\S]*?(?=\n## )/, asyncReplacement)
+      .replace(/subscribe to its result, and keep working/g, "and keep working")
       .replace(/\btool\.monitor\([^)\n]*\)|`(?:tool\.)?monitor`/g, "host async completion delivery")
   }
   if (!child) {
@@ -361,6 +362,10 @@ export function adaptModelFrame(source: string, inventory: Inventory): string {
       .replace(
         /A subagent is for a track [^\n]*?returned evidence\./g,
         "Complete independent tracks locally.",
+      )
+      .replace(
+        / When a delegation tool is available, hand out only sizeable independent tracks whose parallel run finishes the task sooner, such as a wide multi-file investigation, and keep working while they run; do work you can finish in a handful of tool calls yourself, never use subagents to verify your own work, and use one subagent rather than several when one can complete the track\./g,
+        "",
       )
       .replace(
         /\n\nSpawn the subagents for a fan-out across items or files in the same turn, not one at a time\./g,
@@ -389,12 +394,79 @@ export function adaptModelFrame(source: string, inventory: Inventory): string {
               " and verifying with your offered tools, without editing files directly."
             : '"Can you", "help me", and "I want to" are answered within your read-only scope by inspecting and reporting, with no edits.',
       )
+      .replace(
+        /If the message you are about to end on is a plan, a suggested next step, a request for a routine decision, or an offer to continue, and the goal still needs that work, do it instead\./g,
+        planOnly
+          ? "When the plan is ready and approved, write it via omo_plan_write and stop; never begin implementation."
+          : delegatedExecutors.length > 0
+            ? "If the message you are about to end on is a suggested next step, a request for a routine decision, or an offer to continue, and the goal still needs that work, delegate or verify it instead."
+            : "If the message you are about to end on is a suggested next step or an offer to continue, and the investigation still needs more reading, finish the read-only inspection first.",
+      )
   }
   if (!shell) {
     out = out.replace(
       / Once commits are authorized, land one per verified increment in the log's convention, each buildable and green on its own\./g,
       "",
     )
+  }
+  if (!has("eval")) {
+    if (has("execute")) {
+      out = out
+        .replace(
+          /Writing code is your superpower\. A step is solved by writing one `eval` cell that does the work, not by a parade of one-off tool calls:[\s\S]*?Never fill missing parameters with placeholders\./g,
+          [
+            "Issue independent direct session tool calls (reads, searches, listings, diagnostics) together in one parallel wave; bias toward breadth when context is thin, since an extra read costs almost nothing while a stale assumption costs the turn. Use `execute` for `# Code Mode` catalog tools on `tools` (for example `await tools.<namespace>.<name>(...)` or tools found via `search(...)`) and `fetch`: script control flow in one `execute` call, fire independent catalog calls together with `Promise.allSettled([...])`, and reduce in the script to the facts the decision needs while keeping every failed or missing item verbatim.",
+            "",
+            "Sort each step before acting: normal session tools (`read`, `grep`, `glob`, file edits, `shell`) are called directly, never inside `execute`; any call whose input is a result you have not seen yet, a file edit, a deploy, an approval, or a destructive command runs ONE ACTION AT A TIME, each observed and compared against intended state before the next. When the result must be SEEN rather than read - a page, an image, a layout - make one change, render it, look, then make the next. Never fill missing parameters with placeholders.",
+          ].join("\n"),
+        )
+        .replace(
+          /Sort each multi-call step: independent reads\/searches\/symbol lookups\/probes -> ONE `eval` cell via `parallel\(thunks\)`\. Edits([^.]*), side effects, approvals -> one at a time, observe each\./g,
+          "Sort each multi-call step: send independent direct read/search/symbol calls together in one response, and batch independent Code Mode `tools.*` or `fetch` lookups in ONE `execute` script via `Promise.allSettled([...])`. Edits$1, side effects, approvals -> one at a time, observe each.",
+        )
+        .replace(
+          /Sort a multi-call step before you write it: independent reads, searches, symbol lookups, and probes go into ONE `eval` cell via `parallel\(thunks\)`( - an extra read-only call in that wave is nearly free, a stale assumption costs the turn -|,) while edits([^.]*), side-effecting commands, deploys, and approvals run one at a time, each observed before the next\./g,
+          "Sort a multi-call step before you write it: send independent direct reads, searches, and symbol lookups together in one response, and batch independent Code Mode `tools.*` or `fetch` calls in ONE `execute` script via `Promise.allSettled([...])`$1 while edits$2, side-effecting commands, deploys, and approvals run one at a time, each observed before the next.",
+        )
+        .replace(
+          /Sort a multi-call step before you write it: put independent reads, searches, symbol lookups, and probes into one `eval` cell with `parallel\(thunks\)`, and run edits([^.]*), side-effecting commands, deploys, and approvals one at a time, looking at each result before the next\./g,
+          "Sort a multi-call step before you write it: send independent direct reads, searches, and symbol lookups together in one response, batch independent Code Mode `tools.*` or `fetch` calls in one `execute` script with `Promise.allSettled([...])`, and run edits$1, side-effecting commands, deploys, and approvals one at a time, looking at each result before the next.",
+        )
+        .replace(
+          /Direct tool call only (?:for [^\n]+? or )?when one call suffices, result decides next call, semantic judgment sits between calls, or action needs approval\./g,
+          "Call normal session tools directly (only `# Code Mode` catalog `tools.*`, `search`, and `fetch` run inside `execute`); skip `execute` when one call suffices, result decides next call, semantic judgment sits between calls, or action needs approval.",
+        )
+        .replace(
+          /Call a tool directly only (?:for [^\n]+? or )?when one call is enough, the result decides the next call, semantic judgment sits between calls, or the action needs approval\./g,
+          "Call normal session tools directly (only `# Code Mode` catalog `tools.*`, `search`, and `fetch` run inside `execute`); skip `execute` when one call is enough, the result decides the next call, semantic judgment sits between calls, or the action needs approval.",
+        )
+        .replace(
+          /Use a direct tool call (?:for [^\n]+? or )?when one call is enough, when each result decides the next call, or when the action needs approval - then stop deliberating and make it\./g,
+          "Call normal session tools directly (only `# Code Mode` catalog `tools.*`, `search`, and `fetch` run inside `execute`), and skip `execute` when one call is enough, when each result decides the next call, or when the action needs approval - then stop deliberating and make it.",
+        )
+        .replace(
+          /When `eval` is available, its Tool Guidelines are binding for multi-call work: the independent reads, searches, symbol lookups, and probes a step already knows it needs go into one cell together, and a turn spent on a single read or search while the others are already known is a defect\./g,
+          "Send independent direct reads, searches, and symbol lookups together in one response, and when `execute` is available batch independent `# Code Mode` `tools.*` or `fetch` calls in one `execute` script via `Promise.allSettled([...])`; spending a turn on a single lookup while other independent lookups are already known is a defect.",
+        )
+        .replace(
+          /When a code-execution tool is available, batch the independent reads, searches, symbol lookups, and commands of a step in one cell: enumerate them first, dispatch them together with the runtime's parallel helper, and inspect every result;/g,
+          "When `execute` is available, batch independent `# Code Mode` `tools.*` and `fetch` calls of a step in one `execute` script via `Promise.allSettled([...])` (while issuing independent direct session tool calls together in one response), and inspect every result;",
+        )
+        .replace(
+          /Batch a step's independent reads, searches, symbol lookups, and probes in one `eval` js cell and inspect every result\./g,
+          "Send a step's independent direct reads, searches, and symbol lookups together in one response, batch independent `# Code Mode` `tools.*` or `fetch` probes in one `execute` js script via `Promise.allSettled([...])`, and inspect every result.",
+        )
+    } else {
+      out = out
+        .replace(
+          /When `eval` is available, its Tool Guidelines are binding for multi-call work: the independent reads, searches, symbol lookups, and probes a step already knows it needs go into one cell together, and a turn spent on a single read or search while the others are already known is a defect\./g,
+          "Send independent direct reads, searches, and symbol lookups together in one response; spending a turn on a single lookup while other independent lookups are already known is a defect.",
+        )
+        .replace(
+          /When a code-execution tool is available, batch the independent reads, searches, symbol lookups, and commands of a step in one cell: enumerate them first, dispatch them together with the runtime's parallel helper, and inspect every result;/g,
+          "Batch independent direct reads, searches, and symbol lookups of a step in one response and inspect every result;",
+        )
+    }
   }
   return out
 }

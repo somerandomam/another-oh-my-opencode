@@ -1,6 +1,6 @@
 # another-oh-my-opencode: OmO plugin for OpenCode 2
 
-This repository holds one thing: the OmO plugin for OpenCode 2. It is built against `@opencode/plugin@2.6.4` and `@opencode/client@2.6.4` and run against OpenCode 2.4.4-2.6.4.
+This repository holds one thing: the OmO plugin for OpenCode 2. It is built against `@opencode/plugin@2.6.7` and `@opencode/client@2.6.7` and run against OpenCode 2.4.4-2.6.7.
 
 It started from a community port of `code-yeongyu/oh-my-openagent` 5.1.4 to OpenCode 2; [`README.md`](README.md) names the source. The monorepo that surrounded the port (the OpenCode 1 plugin, the Codex and Senpi adapters, the core packages, the CLI, the website, their CI) was removed on 2026-12-10 and exists only in git history. For behavior and options read `README.md` first.
 
@@ -75,7 +75,7 @@ bun run typecheck         # tsc --noEmit over src/ and script/ (test files are n
 bun run format            # Biome formatter; `bun run format:check` only reports
 bun run gate:v1-imports   # no @opencode-ai/* (OpenCode 1 SDK) imports
 bun run gate:any          # no `: any`
-bun run gate:deps         # every @opencode/* dependency pinned to exactly 2.6.4
+bun run gate:deps         # plugin version and every @opencode/* dependency pinned to exactly 2.6.7
 ```
 
 ## COMPATIBILITY SURFACE
@@ -91,12 +91,13 @@ These names are stored in user configs, sessions and plugin storage. Renaming on
 
 ## GENERATED FILES
 
-`src/original-prompts/roles.generated.js` and `native.generated.js` are extracted from the released `oh-my-opencode@5.1.101` tarball by `script/generate-upstream-prompts.mjs`. Never edit or reformat them by hand; [`src/original-prompts/README.md`](src/original-prompts/README.md) has the reproduction steps. Keep the license and notice files next to them: the build ships them in `dist/opencode-plugin/notices/`.
+`src/original-prompts/roles.generated.js` (from `oh-my-opencode@5.1.101`) and `native.generated.js` (from `oh-my-opencode@5.1.193`) are extracted from the released npm tarballs by `script/generate-upstream-prompts.mjs`. Never edit or reformat them by hand; [`src/original-prompts/README.md`](src/original-prompts/README.md) has the reproduction steps. Keep the license and notice files next to them: the build ships them in `dist/opencode-plugin/notices/`.
 
 ## CONVENTIONS
 
 - **Runtime:** Bun only. Never npm, yarn or pnpm.
 - **TypeScript:** strict mode, ESNext, bundler module resolution, `bun-types`.
+- **Versioning:** `package.json` `"version"` tracks the targeted OpenCode release (`2.6.7`), and [`VERSION.md`](VERSION.md) records notable changes for each OpenCode adaptation release.
 - **Dependencies:** `@opencode/*` pinned exactly. The host provides `@opencode/*` and `@opentui/*` at runtime, so the build keeps them external.
 - **Tests:** `bun:test`, co-located `*.test.ts`, given/when/then: `#given` / `#when` / `#then` prefixes or `// given`, `// when`, `// then` comments.
 - **Files:** kebab-case names; no catch-all files (`utils.ts`, `helpers.ts`, `service.ts`).

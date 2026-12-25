@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 // Builds the plugin: bundles both entries into dist/, emits type declarations, then stages
 // the relocatable package OpenCode loads from dist/opencode-plugin.
-import { copyFile, mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises"
+import { copyFile, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -34,8 +34,12 @@ function bundle(entry: string, external: readonly string[]): Promise<void> {
 async function stage(): Promise<void> {
   const staging = await mkdtemp(join(dist, ".opencode-plugin-"))
   try {
+    const pkg = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8")) as {
+      version: string
+    }
     const manifest = {
       name: "another-oh-my-opencode",
+      version: pkg.version,
       private: true,
       type: "module",
       exports: { ".": "./index.js", "./server": "./index.js", "./tui": "./tui-entry.js" },
